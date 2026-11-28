@@ -38,7 +38,7 @@ class AlertPolicyCommandServiceImplTest {
   @DisplayName("handle(UpdateAlertPolicyCommand) -> a null equipment id is denied: the default policy is managed by configuration (AAA)")
   void platformDefaultCannotBeEdited() {
     // Arrange
-    var command = new UpdateAlertPolicyCommand(null, USERNAME, 5, 1.0, 3);
+    var command = new UpdateAlertPolicyCommand(null, USERNAME, 5, 1.0, 3, null, null, null);
 
     // Act
     var result = service.handle(command);
@@ -79,6 +79,9 @@ class AlertPolicyCommandServiceImplTest {
     assertThat(policy.getSustainedExcursionMinutes()).isEqualTo(5);
     assertThat(policy.getHysteresisMargin().celsius()).isEqualTo(1.5);
     assertThat(policy.getMissedSyncWindowsForOffline()).isEqualTo(4);
+    assertThat(policy.getDoorPolicy().lightThresholdPercent()).isEqualTo(30);
+    assertThat(policy.getDoorPolicy().alertMinutes()).isEqualTo(3);
+    assertThat(policy.getDoorPolicy().lightDebounceSeconds()).isEqualTo(5);
     assertThat(policy.domainEvents()).hasSize(1);
   }
 
@@ -90,7 +93,7 @@ class AlertPolicyCommandServiceImplTest {
     when(equipmentAccessPolicy.canManage(EQUIPMENT_ID, USERNAME)).thenReturn(true);
     when(alertPolicyRepository.findByEquipmentId(EQUIPMENT_ID)).thenReturn(Optional.of(existing));
     when(alertPolicyRepository.save(existing)).thenReturn(existing);
-    var command = new UpdateAlertPolicyCommand(EQUIPMENT_ID, USERNAME, 9, 2.5, 7);
+    var command = new UpdateAlertPolicyCommand(EQUIPMENT_ID, USERNAME, 9, 2.5, 7, 40, 5, 10);
 
     // Act
     var result = service.handle(command);
@@ -101,6 +104,9 @@ class AlertPolicyCommandServiceImplTest {
     assertThat(policy.getSustainedExcursionMinutes()).isEqualTo(9);
     assertThat(policy.getHysteresisMargin().celsius()).isEqualTo(2.5);
     assertThat(policy.getMissedSyncWindowsForOffline()).isEqualTo(7);
+    assertThat(policy.getDoorPolicy().lightThresholdPercent()).isEqualTo(40);
+    assertThat(policy.getDoorPolicy().alertMinutes()).isEqualTo(5);
+    assertThat(policy.getDoorPolicy().lightDebounceSeconds()).isEqualTo(10);
     verify(alertPolicyRepository, times(1)).save(existing);
   }
 
@@ -110,7 +116,7 @@ class AlertPolicyCommandServiceImplTest {
     // Arrange
     when(equipmentAccessPolicy.canManage(EQUIPMENT_ID, USERNAME)).thenReturn(true);
     when(alertPolicyRepository.findByEquipmentId(EQUIPMENT_ID)).thenReturn(Optional.empty());
-    var command = new UpdateAlertPolicyCommand(EQUIPMENT_ID, USERNAME, 5, 500.0, 3);
+    var command = new UpdateAlertPolicyCommand(EQUIPMENT_ID, USERNAME, 5, 500.0, 3, null, null, null);
 
     // Act
     var result = service.handle(command);

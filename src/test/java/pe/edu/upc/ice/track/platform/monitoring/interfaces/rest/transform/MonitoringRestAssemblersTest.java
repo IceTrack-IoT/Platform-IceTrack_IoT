@@ -118,6 +118,9 @@ class MonitoringRestAssemblersTest {
       assertThat(resource.sustainedExcursionMinutes()).isEqualTo(5);
       assertThat(resource.hysteresisMarginCelsius()).isEqualTo(1.5);
       assertThat(resource.missedSyncWindowsForOffline()).isEqualTo(4);
+      assertThat(resource.doorOpenLightThresholdPercent()).isEqualTo(30);
+      assertThat(resource.doorOpenAlertMinutes()).isEqualTo(3);
+      assertThat(resource.lightDebounceSeconds()).isEqualTo(5);
       assertThat(resource.active()).isTrue();
     }
 
@@ -328,7 +331,7 @@ class MonitoringRestAssemblersTest {
       // Arrange
       var resource = new RecordEdgeEventResource(EVENT_UID, EdgeEventTypeResource.MAINTENANCE_WINDOW_STARTED, T0,
           null, null, null, OTHER_EQUIPMENT_ID, 999L, MaintenanceOriginResource.APP,
-          TECHNICIAN_PROFILE_ID, SERVICE_REQUEST_ID, null, null);
+          TECHNICIAN_PROFILE_ID, SERVICE_REQUEST_ID, null, null, null, null, null, null);
 
       // Act
       var command = EdgeEventAssembler.toCommandFromResource(resource, new AuthenticatedDevice(DEVICE_ID, EQUIPMENT_ID));
@@ -350,7 +353,7 @@ class MonitoringRestAssemblersTest {
     void mapsExcursionDetected() {
       // Arrange
       var resource = new RecordEdgeEventResource(EVENT_UID, EdgeEventTypeResource.THERMAL_EXCURSION_DETECTED, T0,
-          TEMPERATURE, 9.0, READING_UID, null, null, null, null, null, null, null);
+          TEMPERATURE, 9.0, READING_UID, null, null, null, null, null, null, null, null, null, null, null);
 
       // Act
       var command = EdgeEventAssembler.toCommandFromResource(resource, new AuthenticatedDevice(DEVICE_ID, EQUIPMENT_ID));
@@ -369,7 +372,8 @@ class MonitoringRestAssemblersTest {
     void mapsMaintenanceEnd() {
       // Arrange
       var resource = new RecordEdgeEventResource(EVENT_UID, EdgeEventTypeResource.MAINTENANCE_WINDOW_ENDED, T0,
-          null, null, null, null, null, null, null, null, ClosureReasonResource.INTERVENTION_COMPLETED, START_EVENT_UID);
+          null, null, null, null, null, null, null, null, ClosureReasonResource.INTERVENTION_COMPLETED, START_EVENT_UID,
+          null, null, null, null);
 
       // Act
       var command = EdgeEventAssembler.toCommandFromResource(resource, new AuthenticatedDevice(DEVICE_ID, EQUIPMENT_ID));

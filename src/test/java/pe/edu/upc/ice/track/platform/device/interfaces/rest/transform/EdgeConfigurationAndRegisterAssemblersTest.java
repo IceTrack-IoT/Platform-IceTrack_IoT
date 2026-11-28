@@ -20,7 +20,8 @@ class EdgeConfigurationAndRegisterAssemblersTest {
     // Arrange
     var expiresAt = Instant.parse("2026-02-01T00:00:00Z");
     var configuration = new EdgeConfiguration(
-        4, 2.0, 8.0, 15, 0.5, 3, List.of(new EdgeConfiguration.Grant("sha-1", 5L, 9L, expiresAt)));
+        4, 2.0, 8.0, 15, 0.5, 3, List.of(new EdgeConfiguration.Grant("sha-1", 5L, 9L, expiresAt)),
+        30, 3, 5, -1.5);
 
     // Act
     var resource = EdgeConfigurationResourceFromResultAssembler.toResourceFromResult(configuration);
@@ -38,13 +39,17 @@ class EdgeConfigurationAndRegisterAssemblersTest {
     assertThat(grant.technicianId()).isEqualTo(5L);
     assertThat(grant.serviceRequestId()).isEqualTo(9L);
     assertThat(grant.expiresAt()).isEqualTo("2026-02-01T00:00:00Z");
+    assertThat(resource.doorOpenLightThresholdPercent()).isEqualTo(30);
+    assertThat(resource.doorOpenAlertMinutes()).isEqualTo(3);
+    assertThat(resource.lightDebounceSeconds()).isEqualTo(5);
+    assertThat(resource.calibrationOffsetCelsius()).isEqualTo(-1.5);
   }
 
   @Test
   @DisplayName("EdgeConfigurationResourceFromResultAssembler.toResourceFromResult -> empty grants stay empty (AAA)")
   void edgeConfigurationNoGrants() {
     // Arrange
-    var configuration = new EdgeConfiguration(1, 2.0, 8.0, 10, 0.3, 2, List.of());
+    var configuration = new EdgeConfiguration(1, 2.0, 8.0, 10, 0.3, 2, List.of(), 30, 3, 5, 0.0);
 
     // Act
     var resource = EdgeConfigurationResourceFromResultAssembler.toResourceFromResult(configuration);

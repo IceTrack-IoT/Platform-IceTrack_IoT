@@ -12,6 +12,7 @@ import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.Maintena
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.AlertStatus;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.AlertType;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.ClosureReason;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.DoorPolicy;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.MaintenanceOrigin;
 import pe.edu.upc.ice.track.platform.monitoring.domain.repositories.AlertPolicyRepository;
 import pe.edu.upc.ice.track.platform.monitoring.domain.repositories.AlertRepository;
@@ -81,7 +82,7 @@ class MonitoringContextFacadeTest {
     var settings = facade.fetchApplicableAlertPolicy(EQUIPMENT_ID);
 
     // Assert
-    assertThat(settings).isEqualTo(new AlertPolicySettings(5, 1.5, 4));
+    assertThat(settings).isEqualTo(new AlertPolicySettings(5, 1.5, 4, 30, 3, 5));
   }
 
   @Test
@@ -94,7 +95,7 @@ class MonitoringContextFacadeTest {
     var settings = facade.fetchApplicableAlertPolicy(null);
 
     // Assert
-    assertThat(settings).isEqualTo(new AlertPolicySettings(5, 1.5, 4));
+    assertThat(settings).isEqualTo(new AlertPolicySettings(5, 1.5, 4, 30, 3, 5));
     verify(alertPolicyRepository, never()).findApplicableTo(any());
   }
 
@@ -111,7 +112,10 @@ class MonitoringContextFacadeTest {
     assertThat(settings).isEqualTo(new AlertPolicySettings(
         AlertPolicy.DEFAULT_SUSTAINED_EXCURSION_MINUTES,
         AlertPolicy.DEFAULT_HYSTERESIS_MARGIN_CELSIUS,
-        AlertPolicy.DEFAULT_MISSED_SYNC_WINDOWS_FOR_OFFLINE));
+        AlertPolicy.DEFAULT_MISSED_SYNC_WINDOWS_FOR_OFFLINE,
+        DoorPolicy.DEFAULT_LIGHT_THRESHOLD_PERCENT,
+        DoorPolicy.DEFAULT_ALERT_MINUTES,
+        DoorPolicy.DEFAULT_LIGHT_DEBOUNCE_SECONDS));
   }
 
   @Test

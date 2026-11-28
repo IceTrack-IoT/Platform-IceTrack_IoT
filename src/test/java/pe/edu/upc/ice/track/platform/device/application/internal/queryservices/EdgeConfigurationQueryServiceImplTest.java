@@ -43,7 +43,9 @@ class EdgeConfigurationQueryServiceImplTest {
     var grant = new EdgeConfiguration.Grant("abc123", 5L, 9L, expiresAt);
     when(externalAssetManagementService.fetchConfigVersion(EQUIPMENT_ID)).thenReturn(Optional.of(4));
     when(externalAssetManagementService.fetchThresholdRange(EQUIPMENT_ID)).thenReturn(Optional.of(new double[] {2.0, 8.0}));
-    when(externalMonitoringService.fetchApplicableAlertPolicy(EQUIPMENT_ID)).thenReturn(new AlertPolicyValues(15, 0.5, 3));
+    when(externalMonitoringService.fetchApplicableAlertPolicy(EQUIPMENT_ID))
+        .thenReturn(new AlertPolicyValues(15, 0.5, 3, 30, 3, 5));
+    when(externalAssetManagementService.fetchCalibrationOffset(EQUIPMENT_ID)).thenReturn(-1.5);
     when(externalServiceRequestService.fetchActiveEdgeGrants(EQUIPMENT_ID)).thenReturn(List.of(grant));
 
     // Act
@@ -58,6 +60,10 @@ class EdgeConfigurationQueryServiceImplTest {
     assertThat(configuration.sustainedExcursionMinutes()).isEqualTo(15);
     assertThat(configuration.hysteresisMarginCelsius()).isEqualTo(0.5);
     assertThat(configuration.missedSyncWindowsForOffline()).isEqualTo(3);
+    assertThat(configuration.doorOpenLightThresholdPercent()).isEqualTo(30);
+    assertThat(configuration.doorOpenAlertMinutes()).isEqualTo(3);
+    assertThat(configuration.lightDebounceSeconds()).isEqualTo(5);
+    assertThat(configuration.calibrationOffsetCelsius()).isEqualTo(-1.5);
     assertThat(configuration.grants()).containsExactly(grant);
   }
 
@@ -67,7 +73,8 @@ class EdgeConfigurationQueryServiceImplTest {
     // Arrange
     when(externalAssetManagementService.fetchConfigVersion(EQUIPMENT_ID)).thenReturn(Optional.of(1));
     when(externalAssetManagementService.fetchThresholdRange(EQUIPMENT_ID)).thenReturn(Optional.of(new double[] {2.0, 8.0}));
-    when(externalMonitoringService.fetchApplicableAlertPolicy(EQUIPMENT_ID)).thenReturn(new AlertPolicyValues(10, 0.3, 2));
+    when(externalMonitoringService.fetchApplicableAlertPolicy(EQUIPMENT_ID))
+        .thenReturn(new AlertPolicyValues(10, 0.3, 2, 30, 3, 5));
     when(externalServiceRequestService.fetchActiveEdgeGrants(EQUIPMENT_ID)).thenReturn(List.of());
 
     // Act

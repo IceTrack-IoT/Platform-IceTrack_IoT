@@ -488,7 +488,7 @@ From the project root:
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
-> First run builds the JAR inside Docker (`mvn clean package -DskipTests`), so it takes several minutes.
+> First run builds the JAR inside Docker (`mvn clean package -Dmaven.test.skip=true`), so it takes several minutes.
 
 Run detached:
 

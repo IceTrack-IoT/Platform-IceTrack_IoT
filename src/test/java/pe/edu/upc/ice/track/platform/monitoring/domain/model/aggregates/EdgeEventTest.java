@@ -2,6 +2,7 @@ package pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventDetails;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventResult;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventType;
 
@@ -18,7 +19,7 @@ class EdgeEventTest {
   void constructorKeepsValues() {
     // Act
     var event = new EdgeEvent(1L, EVENT_UID, DEVICE_ID, EQUIPMENT_ID, EdgeEventType.THERMAL_EXCURSION_DETECTED,
-        T0, 8.5, 9.0, EdgeEventResult.ALERT_OPENED, 11L, 12L);
+        T0, 8.5, 9.0, EdgeEventResult.ALERT_OPENED, 11L, 12L, EdgeEventDetails.none());
 
     // Assert
     assertThat(event.getId()).isEqualTo(1L);
@@ -32,13 +33,25 @@ class EdgeEventTest {
     assertThat(event.getResult()).isEqualTo(EdgeEventResult.ALERT_OPENED);
     assertThat(event.getAlertId()).isEqualTo(11L);
     assertThat(event.getMaintenanceWindowId()).isEqualTo(12L);
+    assertThat(event.getDetails()).isEqualTo(EdgeEventDetails.none());
+  }
+
+  @Test
+  @DisplayName("EdgeEvent(...) -> keeps the supplied details (AAA)")
+  void constructorKeepsDetails() {
+    var details = new EdgeEventDetails("FROZEN_VALUE", null, null, null);
+
+    var event = new EdgeEvent(1L, EVENT_UID, DEVICE_ID, EQUIPMENT_ID, EdgeEventType.SENSOR_FAULT_DETECTED,
+        T0, null, null, EdgeEventResult.EVENT_RECORDED, null, null, details);
+
+    assertThat(event.getDetails()).isEqualTo(details);
   }
 
   @Test
   @DisplayName("EdgeEvent(...) -> optional references may be null (AAA)")
   void optionalFieldsMayBeNull() {
     var event = new EdgeEvent(null, EVENT_UID, DEVICE_ID, EQUIPMENT_ID, EdgeEventType.MAINTENANCE_WINDOW_STARTED,
-        T0, null, null, EdgeEventResult.MAINTENANCE_WINDOW_OPENED, null, null);
+        T0, null, null, EdgeEventResult.MAINTENANCE_WINDOW_OPENED, null, null, EdgeEventDetails.none());
 
     assertThat(event.getId()).isNull();
     assertThat(event.getTemperatureCelsius()).isNull();
@@ -52,17 +65,23 @@ class EdgeEventTest {
     var type = EdgeEventType.THERMAL_EXCURSION_DETECTED;
     var result = EdgeEventResult.ALERT_OPENED;
     assertThrows(NullPointerException.class,
-        () -> new EdgeEvent(null, null, DEVICE_ID, EQUIPMENT_ID, type, T0, null, null, result, null, null));
+        () -> new EdgeEvent(null, null, DEVICE_ID, EQUIPMENT_ID, type, T0, null, null, result, null, null,
+            EdgeEventDetails.none()));
     assertThrows(NullPointerException.class,
-        () -> new EdgeEvent(null, UUID.randomUUID(), null, EQUIPMENT_ID, type, T0, null, null, result, null, null));
+        () -> new EdgeEvent(null, UUID.randomUUID(), null, EQUIPMENT_ID, type, T0, null, null, result, null, null,
+            EdgeEventDetails.none()));
     assertThrows(NullPointerException.class,
-        () -> new EdgeEvent(null, UUID.randomUUID(), DEVICE_ID, null, type, T0, null, null, result, null, null));
+        () -> new EdgeEvent(null, UUID.randomUUID(), DEVICE_ID, null, type, T0, null, null, result, null, null,
+            EdgeEventDetails.none()));
     assertThrows(NullPointerException.class,
-        () -> new EdgeEvent(null, UUID.randomUUID(), DEVICE_ID, EQUIPMENT_ID, null, T0, null, null, result, null, null));
+        () -> new EdgeEvent(null, UUID.randomUUID(), DEVICE_ID, EQUIPMENT_ID, null, T0, null, null, result, null, null,
+            EdgeEventDetails.none()));
     assertThrows(NullPointerException.class,
-        () -> new EdgeEvent(null, UUID.randomUUID(), DEVICE_ID, EQUIPMENT_ID, type, null, null, null, result, null, null));
+        () -> new EdgeEvent(null, UUID.randomUUID(), DEVICE_ID, EQUIPMENT_ID, type, null, null, null, result, null, null,
+            EdgeEventDetails.none()));
     assertThrows(NullPointerException.class,
-        () -> new EdgeEvent(null, UUID.randomUUID(), DEVICE_ID, EQUIPMENT_ID, type, T0, null, null, null, null, null));
+        () -> new EdgeEvent(null, UUID.randomUUID(), DEVICE_ID, EQUIPMENT_ID, type, T0, null, null, null, null, null,
+            EdgeEventDetails.none()));
   }
 
   @Test

@@ -6,6 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.ClosureReason;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventDetails;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventType;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.MaintenanceOrigin;
 
@@ -57,15 +58,15 @@ class MonitoringCommandsTest {
   void edgeEventRequiresIdentity() {
     var type = EdgeEventType.THERMAL_EXCURSION_NORMALIZED;
     assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(null, type, DEVICE_ID,
-        EQUIPMENT_ID, T0, null, null, null, null, null, null, null, null));
+        EQUIPMENT_ID, T0, null, null, null, null, null, null, null, null, EdgeEventDetails.none()));
     assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID, null, DEVICE_ID,
-        EQUIPMENT_ID, T0, null, null, null, null, null, null, null, null));
+        EQUIPMENT_ID, T0, null, null, null, null, null, null, null, null, EdgeEventDetails.none()));
     assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID, type, null,
-        EQUIPMENT_ID, T0, null, null, null, null, null, null, null, null));
+        EQUIPMENT_ID, T0, null, null, null, null, null, null, null, null, EdgeEventDetails.none()));
     assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID, type, DEVICE_ID,
-        null, T0, null, null, null, null, null, null, null, null));
+        null, T0, null, null, null, null, null, null, null, null, EdgeEventDetails.none()));
     assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID, type, DEVICE_ID,
-        EQUIPMENT_ID, null, null, null, null, null, null, null, null, null));
+        EQUIPMENT_ID, null, null, null, null, null, null, null, null, null, EdgeEventDetails.none()));
   }
 
   @Test
@@ -73,7 +74,7 @@ class MonitoringCommandsTest {
   void detectedRequiresTemperature() {
     var ex = assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID,
         EdgeEventType.THERMAL_EXCURSION_DETECTED, DEVICE_ID, EQUIPMENT_ID, T0, null, null, null, null, null, null,
-        null, null));
+        null, null, EdgeEventDetails.none()));
     assertThat(ex).hasMessage("temperature_celsius is required for THERMAL_EXCURSION_DETECTED");
   }
 
@@ -82,7 +83,7 @@ class MonitoringCommandsTest {
   void startedRequiresOrigin() {
     var ex = assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID,
         EdgeEventType.MAINTENANCE_WINDOW_STARTED, DEVICE_ID, EQUIPMENT_ID, T0, null, null, null, null, null, null,
-        null, null));
+        null, null, EdgeEventDetails.none()));
     assertThat(ex).hasMessage("origin is required for MAINTENANCE_WINDOW_STARTED");
   }
 
@@ -91,7 +92,7 @@ class MonitoringCommandsTest {
   void endedRequiresReason() {
     var ex = assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID,
         EdgeEventType.MAINTENANCE_WINDOW_ENDED, DEVICE_ID, EQUIPMENT_ID, T0, null, null, null, null, null, null,
-        null, null));
+        null, null, EdgeEventDetails.none()));
     assertThat(ex).hasMessage("closure_reason is required for MAINTENANCE_WINDOW_ENDED");
   }
 
@@ -101,15 +102,43 @@ class MonitoringCommandsTest {
   void idsMustBePositive(long id) {
     var type = EdgeEventType.THERMAL_EXCURSION_NORMALIZED;
     assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID, type, DEVICE_ID,
-        EQUIPMENT_ID, T0, null, null, null, null, id, null, null, null));
+        EQUIPMENT_ID, T0, null, null, null, null, id, null, null, null, EdgeEventDetails.none()));
     assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID, type, DEVICE_ID,
-        EQUIPMENT_ID, T0, null, null, null, null, null, id, null, null));
+        EQUIPMENT_ID, T0, null, null, null, null, null, id, null, null, EdgeEventDetails.none()));
   }
 
   @Test
   @DisplayName("RecordEdgeEventCommand(...) -> NORMALIZED needs neither temperature, origin nor reason (AAA)")
   void normalizedNeedsNothingElse() {
     assertDoesNotThrow(() -> new RecordEdgeEventCommand(UUID.randomUUID(), EdgeEventType.THERMAL_EXCURSION_NORMALIZED,
-        DEVICE_ID, EQUIPMENT_ID, Instant.now(), null, null, null, null, null, null, null, null));
+        DEVICE_ID, EQUIPMENT_ID, Instant.now(), null, null, null, null, null, null, null, null,
+        EdgeEventDetails.none()));
+  }
+
+  @Test
+  @DisplayName("RecordEdgeEventCommand(...) -> details are required: use EdgeEventDetails.none() (AAA)")
+  void edgeEventRequiresDetails() {
+    var ex = assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID,
+        EdgeEventType.THERMAL_EXCURSION_NORMALIZED, DEVICE_ID, EQUIPMENT_ID, T0, null, null, null, null, null, null,
+        null, null, null));
+    assertThat(ex).hasMessage("details must not be null; use EdgeEventDetails.none()");
+  }
+
+  @Test
+  @DisplayName("RecordEdgeEventCommand(...) -> SENSOR_FAULT_DETECTED requires a reason (AAA)")
+  void sensorFaultRequiresReason() {
+    var ex = assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID,
+        EdgeEventType.SENSOR_FAULT_DETECTED, DEVICE_ID, EQUIPMENT_ID, T0, null, null, null, null, null, null,
+        null, null, EdgeEventDetails.none()));
+    assertThat(ex).hasMessage("reason is required for SENSOR_FAULT_DETECTED");
+  }
+
+  @Test
+  @DisplayName("RecordEdgeEventCommand(...) -> DOOR_CLOSED requires the opening duration (AAA)")
+  void doorClosedRequiresDuration() {
+    var ex = assertThrows(IllegalArgumentException.class, () -> new RecordEdgeEventCommand(EVENT_UID,
+        EdgeEventType.DOOR_CLOSED, DEVICE_ID, EQUIPMENT_ID, T0, null, null, null, null, null, null,
+        null, null, EdgeEventDetails.none()));
+    assertThat(ex).hasMessage("duration_seconds is required for DOOR_CLOSED");
   }
 }

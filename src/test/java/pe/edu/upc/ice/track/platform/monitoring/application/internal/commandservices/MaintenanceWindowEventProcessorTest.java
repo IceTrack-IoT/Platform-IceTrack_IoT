@@ -14,6 +14,7 @@ import pe.edu.upc.ice.track.platform.monitoring.domain.model.commands.RecordEdge
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.events.MaintenanceWindowOpenedEvent;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.events.MaintenanceWindowPromotedEvent;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.ClosureReason;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventDetails;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventResult;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventType;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.MaintenanceOrigin;
@@ -55,12 +56,14 @@ class MaintenanceWindowEventProcessorTest {
   private static RecordEdgeEventCommand startAt(Instant occurredAt, MaintenanceOrigin origin,
                                                 Long technicianId, Long serviceRequestId) {
     return new RecordEdgeEventCommand(EVENT_UID, EdgeEventType.MAINTENANCE_WINDOW_STARTED, DEVICE_ID,
-        EQUIPMENT_ID, occurredAt, null, null, null, origin, technicianId, serviceRequestId, null, null);
+        EQUIPMENT_ID, occurredAt, null, null, null, origin, technicianId, serviceRequestId, null, null,
+        EdgeEventDetails.none());
   }
 
   private static RecordEdgeEventCommand endWithoutStartUid(ClosureReason reason) {
     return new RecordEdgeEventCommand(EVENT_UID, EdgeEventType.MAINTENANCE_WINDOW_ENDED, DEVICE_ID,
-        EQUIPMENT_ID, T0.plusSeconds(600), null, null, null, null, null, null, reason, null);
+        EQUIPMENT_ID, T0.plusSeconds(600), null, null, null, null, null, null, reason, null,
+        EdgeEventDetails.none());
   }
 
 

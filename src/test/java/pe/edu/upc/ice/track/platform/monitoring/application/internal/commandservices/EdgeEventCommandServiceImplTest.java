@@ -248,7 +248,7 @@ class EdgeEventCommandServiceImplTest {
     // Arrange
     givenRepositoriesPersist();
     var command = new RecordEdgeEventCommand(EVENT_UID, EdgeEventType.THERMAL_EXCURSION_DETECTED, DEVICE_ID,
-        EQUIPMENT_ID, T0, TEMPERATURE, TEMPERATURE, null, null, null, null, null, null);
+        EQUIPMENT_ID, T0, TEMPERATURE, TEMPERATURE, null, null, null, null, null, null, EdgeEventDetails.none());
     when(edgeEventRepository.findByEventUid(EVENT_UID)).thenReturn(Optional.empty());
     when(maintenanceWindowEventProcessor.findCovering(EQUIPMENT_ID, T0)).thenReturn(Optional.empty());
     when(alertRepository.findOpenAlertByEquipmentIdAndType(EQUIPMENT_ID, AlertType.TEMPERATURE_EXCURSION))
