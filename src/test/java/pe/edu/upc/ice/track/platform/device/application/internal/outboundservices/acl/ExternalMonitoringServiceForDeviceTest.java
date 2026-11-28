@@ -32,7 +32,8 @@ class ExternalMonitoringServiceForDeviceTest {
   @DisplayName("fetchApplicableAlertPolicy(Long) -> copies the three values of the monitoring settings (AAA)")
   void fetchApplicableAlertPolicy() {
     // Arrange
-    when(monitoringContextFacade.fetchApplicableAlertPolicy(EQUIPMENT_ID)).thenReturn(new AlertPolicySettings(15, 0.5, 3));
+    when(monitoringContextFacade.fetchApplicableAlertPolicy(EQUIPMENT_ID))
+        .thenReturn(new AlertPolicySettings(15, 0.5, 3, 25, 4, 8));
 
     // Act
     var result = service.fetchApplicableAlertPolicy(EQUIPMENT_ID);
@@ -41,6 +42,9 @@ class ExternalMonitoringServiceForDeviceTest {
     assertThat(result.sustainedExcursionMinutes()).isEqualTo(15);
     assertThat(result.hysteresisMarginCelsius()).isEqualTo(0.5);
     assertThat(result.missedSyncWindowsForOffline()).isEqualTo(3);
+    assertThat(result.doorOpenLightThresholdPercent()).isEqualTo(25);
+    assertThat(result.doorOpenAlertMinutes()).isEqualTo(4);
+    assertThat(result.lightDebounceSeconds()).isEqualTo(8);
   }
 
   @Test

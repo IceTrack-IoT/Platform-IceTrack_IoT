@@ -117,6 +117,6 @@ public final class MonitoringDomainFixtures {
 
   public static EdgeEvent edgeEvent(EdgeEventType type, EdgeEventResult result) {
     return new EdgeEvent(EDGE_EVENT_ID, EVENT_UID, DEVICE_ID, EQUIPMENT_ID, type, T0, TEMPERATURE, TEMPERATURE,
-        result, null, null);
+        result, null, null, EdgeEventDetails.none());
   }
 }

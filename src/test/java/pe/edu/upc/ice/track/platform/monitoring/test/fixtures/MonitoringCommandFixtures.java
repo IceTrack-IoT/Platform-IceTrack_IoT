@@ -2,6 +2,7 @@ package pe.edu.upc.ice.track.platform.monitoring.test.fixtures;
 
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.commands.*;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.ClosureReason;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventDetails;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventType;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.MaintenanceOrigin;
 
@@ -28,7 +29,7 @@ public final class MonitoringCommandFixtures {
   }
 
   public static UpdateAlertPolicyCommand updateAlertPolicyCommand() {
-    return new UpdateAlertPolicyCommand(EQUIPMENT_ID, USERNAME, 5, 1.5, 4);
+    return new UpdateAlertPolicyCommand(EQUIPMENT_ID, USERNAME, 5, 1.5, 4, 30, 3, 5);
   }
 
   public static RecordReadingBatchCommand recordReadingBatchCommand() {
@@ -42,21 +43,24 @@ public final class MonitoringCommandFixtures {
 
   public static RecordEdgeEventCommand excursionDetectedCommand() {
     return new RecordEdgeEventCommand(EVENT_UID, EdgeEventType.THERMAL_EXCURSION_DETECTED, DEVICE_ID,
-        EQUIPMENT_ID, T0, TEMPERATURE, TEMPERATURE, READING_UID, null, null, null, null, null);
+        EQUIPMENT_ID, T0, TEMPERATURE, TEMPERATURE, READING_UID, null, null, null, null, null,
+        EdgeEventDetails.none());
   }
 
   public static RecordEdgeEventCommand excursionNormalizedCommand() {
     return new RecordEdgeEventCommand(EVENT_UID, EdgeEventType.THERMAL_EXCURSION_NORMALIZED, DEVICE_ID,
-        EQUIPMENT_ID, T0, 4.0, 9.0, null, null, null, null, null, null);
+        EQUIPMENT_ID, T0, 4.0, 9.0, null, null, null, null, null, null, EdgeEventDetails.none());
   }
 
   public static RecordEdgeEventCommand maintenanceStartedCommand(MaintenanceOrigin origin) {
     return new RecordEdgeEventCommand(EVENT_UID, EdgeEventType.MAINTENANCE_WINDOW_STARTED, DEVICE_ID,
-        EQUIPMENT_ID, T0, null, null, null, origin, TECHNICIAN_PROFILE_ID, SERVICE_REQUEST_ID, null, null);
+        EQUIPMENT_ID, T0, null, null, null, origin, TECHNICIAN_PROFILE_ID, SERVICE_REQUEST_ID, null, null,
+        EdgeEventDetails.none());
   }
 
   public static RecordEdgeEventCommand maintenanceEndedCommand(ClosureReason reason) {
     return new RecordEdgeEventCommand(EVENT_UID, EdgeEventType.MAINTENANCE_WINDOW_ENDED, DEVICE_ID,
-        EQUIPMENT_ID, T0.plusSeconds(600), null, null, null, null, null, null, reason, START_EVENT_UID);
+        EQUIPMENT_ID, T0.plusSeconds(600), null, null, null, null, null, null, reason, START_EVENT_UID,
+        EdgeEventDetails.none());
   }
 }
