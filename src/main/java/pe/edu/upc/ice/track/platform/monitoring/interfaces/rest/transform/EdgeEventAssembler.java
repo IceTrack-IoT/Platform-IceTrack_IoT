@@ -2,6 +2,7 @@ package pe.edu.upc.ice.track.platform.monitoring.interfaces.rest.transform;
 
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.EdgeEvent;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.commands.RecordEdgeEventCommand;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventDetails;
 import pe.edu.upc.ice.track.platform.monitoring.interfaces.rest.resources.EdgeEventResource;
 import pe.edu.upc.ice.track.platform.monitoring.interfaces.rest.resources.RecordEdgeEventResource;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.AuthenticatedDevice;
@@ -35,7 +36,9 @@ public final class EdgeEventAssembler {
         resource.technicianId(),
         resource.serviceRequestId(),
         resource.closureReason() == null ? null : resource.closureReason().toDomain(),
-        resource.startEventUid());
+        resource.startEventUid(),
+        new EdgeEventDetails(resource.reason(), resource.durationSeconds(), resource.presenceDetected(),
+            resource.duringMaintenance()));
   }
 
   /**

@@ -25,5 +25,8 @@ public record UpdateAlertPolicyCommand(
     String username,
     Integer sustainedExcursionMinutes,
     Double hysteresisMarginCelsius,
-    Integer missedSyncWindowsForOffline) {
+    Integer missedSyncWindowsForOffline,
+    Integer doorOpenLightThresholdPercent,
+    Integer doorOpenAlertMinutes,
+    Integer lightDebounceSeconds) {
 }

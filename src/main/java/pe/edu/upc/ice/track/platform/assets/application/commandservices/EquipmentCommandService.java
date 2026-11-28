@@ -3,6 +3,7 @@ package pe.edu.upc.ice.track.platform.assets.application.commandservices;
 import pe.edu.upc.ice.track.platform.assets.domain.model.aggregates.Equipment;
 import pe.edu.upc.ice.track.platform.assets.domain.model.commands.BumpConfigVersionCommand;
 import pe.edu.upc.ice.track.platform.assets.domain.model.commands.ChangeStatusCommand;
+import pe.edu.upc.ice.track.platform.assets.domain.model.commands.ChangeCalibrationOffsetCommand;
 import pe.edu.upc.ice.track.platform.assets.domain.model.commands.ChangeThresholdCommand;
 import pe.edu.upc.ice.track.platform.assets.domain.model.commands.EnterMaintenanceCommand;
 import pe.edu.upc.ice.track.platform.assets.domain.model.commands.LeaveMaintenanceCommand;
@@ -58,6 +59,15 @@ public interface EquipmentCommandService {
    *         missing, belongs to another owner, or the band is inverted
    */
   Result<Equipment, ApplicationError> handle(ChangeThresholdCommand command);
+
+  /**
+   * Replace the calibration offset of one of the owner's units and increment its edge
+   * configuration version.
+   *
+   * @param command The {@link ChangeCalibrationOffsetCommand} Command
+   * @return the updated unit, or the failure explaining why it was refused
+   */
+  Result<Equipment, ApplicationError> handle(ChangeCalibrationOffsetCommand command);
 
   /**
    * Increment the edge configuration version of a unit, because its alert policy or its

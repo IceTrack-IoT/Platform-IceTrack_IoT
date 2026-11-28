@@ -18,6 +18,10 @@ import java.util.Objects;
  * @param hysteresisMarginCelsius     recovery margin, in Celsius, before an excursion closes
  * @param missedSyncWindowsForOffline missed synchronization windows before a device counts as offline
  * @param grants                      the technician grants the gateway must accept
+ * @param doorOpenLightThresholdPercent light level above which the door counts as open
+ * @param doorOpenAlertMinutes        minutes a door may stay open before a DOOR_OPEN alert
+ * @param lightDebounceSeconds        seconds the light must stay above the threshold
+ * @param calibrationOffsetCelsius    offset added to the raw probe temperature
  */
 public record EdgeConfiguration(
     int configVersion,
@@ -26,7 +30,11 @@ public record EdgeConfiguration(
     int sustainedExcursionMinutes,
     double hysteresisMarginCelsius,
     int missedSyncWindowsForOffline,
-    List<Grant> grants) {
+    List<Grant> grants,
+    int doorOpenLightThresholdPercent,
+    int doorOpenAlertMinutes,
+    int lightDebounceSeconds,
+    double calibrationOffsetCelsius) {
 
   public EdgeConfiguration {
     grants = List.copyOf(Objects.requireNonNull(grants, "grants must not be null"));

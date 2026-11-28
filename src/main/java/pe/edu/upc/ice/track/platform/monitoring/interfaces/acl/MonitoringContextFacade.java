@@ -82,7 +82,10 @@ public class MonitoringContextFacade {
     return new AlertPolicySettings(
         policy.getSustainedExcursionMinutes(),
         policy.getHysteresisMargin().celsius(),
-        policy.getMissedSyncWindowsForOffline());
+        policy.getMissedSyncWindowsForOffline(),
+        policy.getDoorPolicy().lightThresholdPercent(),
+        policy.getDoorPolicy().alertMinutes(),
+        policy.getDoorPolicy().lightDebounceSeconds());
   }
 
   /**

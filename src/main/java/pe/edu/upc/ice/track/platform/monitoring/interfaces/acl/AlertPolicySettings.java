@@ -15,5 +15,8 @@ package pe.edu.upc.ice.track.platform.monitoring.interfaces.acl;
 public record AlertPolicySettings(
     int sustainedExcursionMinutes,
     double hysteresisMarginCelsius,
-    int missedSyncWindowsForOffline) {
+    int missedSyncWindowsForOffline,
+    int doorOpenLightThresholdPercent,
+    int doorOpenAlertMinutes,
+    int lightDebounceSeconds) {
 }

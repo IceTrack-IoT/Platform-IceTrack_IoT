@@ -4,6 +4,7 @@ import lombok.Getter;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.events.AlertPolicyUpdatedEvent;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.EquipmentId;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.Temperature;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.DoorPolicy;
 import pe.edu.upc.ice.track.platform.shared.domain.model.aggregates.AbstractDomainAggregateRoot;
 
 import java.time.Duration;
@@ -50,6 +51,7 @@ public class AlertPolicy extends AbstractDomainAggregateRoot<AlertPolicy> {
   private Temperature hysteresisMargin;
   private Integer missedSyncWindowsForOffline;
   private boolean active;
+  private DoorPolicy doorPolicy;
 
   public AlertPolicy(EquipmentId equipmentId, Integer sustainedExcursionMinutes,
                      Double hysteresisMarginCelsius, Integer missedSyncWindowsForOffline) {
@@ -58,6 +60,7 @@ public class AlertPolicy extends AbstractDomainAggregateRoot<AlertPolicy> {
     this.hysteresisMargin = new Temperature(hysteresisMarginCelsius);
     this.missedSyncWindowsForOffline = missedSyncWindowsForOffline;
     this.active = true;
+    this.doorPolicy = DoorPolicy.platformDefault();
   }
 
   /**
@@ -100,6 +103,29 @@ public class AlertPolicy extends AbstractDomainAggregateRoot<AlertPolicy> {
       registerDomainEvent(new AlertPolicyUpdatedEvent(
           equipmentId.equipmentId(), sustainedExcursionMinutes, hysteresisMarginCelsius, missedSyncWindowsForOffline));
     }
+  }
+
+  /**
+   * Replaces the thresholds and the door policy in one change, raising a single update event.
+   *
+   * @param sustainedExcursionMinutes   minutes an excursion must last before it is raised
+   * @param hysteresisMarginCelsius     recovery margin before an excursion closes
+   * @param missedSyncWindowsForOffline missed windows before a device counts as offline
+   * @param doorPolicy                  how door openings are detected and alerted; required
+   */
+  public void updatePolicy(Integer sustainedExcursionMinutes, Double hysteresisMarginCelsius,
+                           Integer missedSyncWindowsForOffline, DoorPolicy doorPolicy) {
+    this.doorPolicy = Objects.requireNonNull(doorPolicy, "doorPolicy must not be null");
+    updatePolicy(sustainedExcursionMinutes, hysteresisMarginCelsius, missedSyncWindowsForOffline);
+  }
+
+  /**
+   * Restores the stored door policy without raising any event.
+   *
+   * @param doorPolicy the stored policy, or {@code null} for the default
+   */
+  public void restoreDoorPolicy(DoorPolicy doorPolicy) {
+    this.doorPolicy = doorPolicy == null ? DoorPolicy.platformDefault() : doorPolicy;
   }
 
   public void deactivate() {

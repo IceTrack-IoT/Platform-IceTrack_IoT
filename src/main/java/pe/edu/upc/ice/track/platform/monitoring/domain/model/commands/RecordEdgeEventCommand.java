@@ -1,6 +1,7 @@
 package pe.edu.upc.ice.track.platform.monitoring.domain.model.commands;
 
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.ClosureReason;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventDetails;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventType;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.MaintenanceOrigin;
 
@@ -25,6 +26,7 @@ import java.util.UUID;
  * @param technicianProfileId    the technician a maintenance window belongs to, optional
  * @param serviceRequestId       the order a maintenance window belongs to, optional
  * @param closureReason          why a maintenance window ended; required for a window end
+ * @param details                the sensor fault or door context; never {@code null}
  * @param startEventUid          the {@code event_uid} that started the window being ended, optional:
  *                               without it the unit's active window is ended
  */
@@ -41,7 +43,8 @@ public record RecordEdgeEventCommand(
     Long technicianProfileId,
     Long serviceRequestId,
     ClosureReason closureReason,
-    UUID startEventUid) {
+    UUID startEventUid,
+    EdgeEventDetails details) {
 
   /**
    * Validates the command.
@@ -62,6 +65,15 @@ public record RecordEdgeEventCommand(
     }
     if (type == EdgeEventType.MAINTENANCE_WINDOW_ENDED && closureReason == null) {
       throw new IllegalArgumentException("closure_reason is required for MAINTENANCE_WINDOW_ENDED");
+    }
+    if (details == null) {
+      throw new IllegalArgumentException("details must not be null; use EdgeEventDetails.none()");
+    }
+    if (type == EdgeEventType.SENSOR_FAULT_DETECTED && details.reason() == null) {
+      throw new IllegalArgumentException("reason is required for SENSOR_FAULT_DETECTED");
+    }
+    if (type == EdgeEventType.DOOR_CLOSED && details.durationSeconds() == null) {
+      throw new IllegalArgumentException("duration_seconds is required for DOOR_CLOSED");
     }
     if ((technicianProfileId != null && technicianProfileId <= 0)
         || (serviceRequestId != null && serviceRequestId <= 0)) {

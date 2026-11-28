@@ -27,7 +27,7 @@ public final class EquipmentPersistenceAssembler {
     if (entity == null) {
       return null;
     }
-    return new Equipment(
+    var equipment = new Equipment(
         entity.getId(),
         entity.getSiteId(),
         entity.getEquipmentUid(),
@@ -44,6 +44,8 @@ public final class EquipmentPersistenceAssembler {
         entity.getLastReceivedAt(),
         entity.isUnderMaintenance(),
         entity.getVersion());
+    equipment.restoreCalibrationOffset(entity.getCalibrationOffsetCelsius());
+    return equipment;
   }
 
   /**
@@ -68,6 +70,7 @@ public final class EquipmentPersistenceAssembler {
     entity.setReminderIntervalDays(equipment.getReminderIntervalDays());
     entity.setThresholdMinCelsius(equipment.getTemperatureThreshold().minCelsius());
     entity.setThresholdMaxCelsius(equipment.getTemperatureThreshold().maxCelsius());
+    entity.setCalibrationOffsetCelsius(equipment.getCalibrationOffsetCelsius());
     entity.setLastReadingAt(equipment.getLastReadingAt());
     entity.setLastKnownTemperature(equipment.getLastKnownTemperature());
     // Only used on insert: the column is not updatable, see EquipmentPersistenceEntity.

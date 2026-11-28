@@ -145,6 +145,50 @@ public class Alert extends AbstractDomainAggregateRoot<Alert> {
         null, silentSince, null, null);
   }
 
+  /**
+   * Creates the alert an edge gateway raises when the unit's door stayed open longer than the
+   * configured limit.
+   *
+   * <p>No temperature is involved. {@code triggeringRecordedAt} keeps when the door opened, so the
+   * total duration measured until the door closes covers the whole opening. Raised
+   * {@link AlertSeverity#WARNING}: an open door wastes cold but has not yet broken the range.</p>
+   *
+   * @param equipmentId the unit; required
+   * @param openedAt    when the door opened, by the gateway clock; required
+   * @return the new OPEN alert, not yet persisted
+   */
+  public static Alert raisedForDoorOpen(Long equipmentId, Instant openedAt) {
+    Objects.requireNonNull(openedAt, "openedAt must not be null");
+    var alert = new Alert(equipmentId, AlertType.DOOR_OPEN, AlertSeverity.WARNING, null,
+        null, openedAt, null, null);
+    alert.openedAt = clampToNow(openedAt);
+    return alert;
+  }
+
+  /**
+   * Creates the alert an edge gateway raises when the probe delivers invalid or frozen readings.
+   *
+   * <p>The unit is still reporting, so this alert replaces, never accompanies, a
+   * {@code DEVICE_OFFLINE} one. Raised {@link AlertSeverity#WARNING}: the temperature shown may not
+   * be trustworthy until the probe is checked or replaced.</p>
+   *
+   * @param equipmentId the unit; required
+   * @param detectedAt  when the gateway detected the fault; required
+   * @return the new OPEN alert, not yet persisted
+   */
+  public static Alert raisedForSensorFault(Long equipmentId, Instant detectedAt) {
+    Objects.requireNonNull(detectedAt, "detectedAt must not be null");
+    var alert = new Alert(equipmentId, AlertType.SENSOR_FAULT, AlertSeverity.WARNING, null,
+        null, detectedAt, null, null);
+    alert.openedAt = clampToNow(detectedAt);
+    return alert;
+  }
+
+  private static Instant clampToNow(Instant instant) {
+    var now = Instant.now();
+    return instant.isAfter(now) ? now : instant;
+  }
+
   public void assignId(Long id) {
     this.id = id;
   }

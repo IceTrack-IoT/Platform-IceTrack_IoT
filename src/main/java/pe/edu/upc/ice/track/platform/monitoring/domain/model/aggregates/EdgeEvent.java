@@ -1,6 +1,7 @@
 package pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates;
 
 import lombok.Getter;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventDetails;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventResult;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.EdgeEventType;
 
@@ -31,6 +32,7 @@ public class EdgeEvent {
   private final EdgeEventResult result;
   private final Long alertId;
   private final Long maintenanceWindowId;
+  private final EdgeEventDetails details;
 
   /**
    * @param id                     the persistence identity, or {@code null} when not yet persisted
@@ -43,12 +45,14 @@ public class EdgeEvent {
    * @param peakTemperatureCelsius the peak reported with a normalization, or {@code null}
    * @param result                 what processing the event did; required
    * @param alertId                the alert opened, already active or resolved, or {@code null}
+   * @param details                the sensor fault or door context, or {@code null} when none
    * @param maintenanceWindowId    the maintenance window opened, kept, promoted, closed or covering
    *                               a suppressed detection, or {@code null}
    */
   public EdgeEvent(Long id, UUID eventUid, Long deviceId, Long equipmentId, EdgeEventType type,
                    Instant occurredAt, Double temperatureCelsius, Double peakTemperatureCelsius,
-                   EdgeEventResult result, Long alertId, Long maintenanceWindowId) {
+                   EdgeEventResult result, Long alertId, Long maintenanceWindowId,
+                   EdgeEventDetails details) {
     this.id = id;
     this.eventUid = Objects.requireNonNull(eventUid, "eventUid must not be null");
     this.deviceId = Objects.requireNonNull(deviceId, "deviceId must not be null");
@@ -60,5 +64,6 @@ public class EdgeEvent {
     this.result = Objects.requireNonNull(result, "result must not be null");
     this.alertId = alertId;
     this.maintenanceWindowId = maintenanceWindowId;
+    this.details = details == null ? EdgeEventDetails.none() : details;
   }
 }

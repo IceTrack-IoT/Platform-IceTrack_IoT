@@ -34,6 +34,7 @@ import pe.edu.upc.ice.track.platform.assets.domain.model.queries.GetEquipmentCon
 import pe.edu.upc.ice.track.platform.assets.domain.model.queries.GetEquipmentDirectoryQuery;
 import pe.edu.upc.ice.track.platform.assets.domain.model.valueobjects.StatusEquipment;
 import pe.edu.upc.ice.track.platform.assets.interfaces.rest.resources.ChangeStatusResource;
+import pe.edu.upc.ice.track.platform.assets.interfaces.rest.resources.ChangeCalibrationOffsetResource;
 import pe.edu.upc.ice.track.platform.assets.interfaces.rest.resources.ChangeThresholdResource;
 import pe.edu.upc.ice.track.platform.assets.interfaces.rest.resources.EquipmentDirectoryEntryResource;
 import pe.edu.upc.ice.track.platform.assets.interfaces.rest.resources.EquipmentResource;
@@ -44,6 +45,7 @@ import pe.edu.upc.ice.track.platform.assets.interfaces.rest.resources.UpdateEqui
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.RoleAuthorities;
 import pe.edu.upc.ice.track.platform.shared.interfaces.rest.transform.CallerRoleFromAuthenticationAssembler;
 import pe.edu.upc.ice.track.platform.assets.interfaces.rest.transform.ChangeStatusCommandFromResourceAssembler;
+import pe.edu.upc.ice.track.platform.assets.interfaces.rest.transform.ChangeCalibrationOffsetCommandFromResourceAssembler;
 import pe.edu.upc.ice.track.platform.assets.interfaces.rest.transform.ChangeThresholdCommandFromResourceAssembler;
 import pe.edu.upc.ice.track.platform.assets.interfaces.rest.transform.EquipmentDirectoryEntryResourceFromEntityAssembler;
 import pe.edu.upc.ice.track.platform.assets.interfaces.rest.transform.EquipmentResourceFromEntityAssembler;
@@ -388,6 +390,53 @@ public class EquipmentController {
       String ifMatch,
       Authentication authentication) {
     var command = ChangeThresholdCommandFromResourceAssembler.toCommandFromResource(
+        equipmentId, authentication.getName(), resource, ifMatch);
+    return ResponseEntityAssembler.toResponseEntityFromResult(
+        equipmentCommandService.handle(command),
+        this::toResource,
+        HttpStatus.OK);
+  }
+
+  /**
+   * Replaces the calibration offset of one of the owner's units.
+   *
+   * @param equipmentId The unit identifier
+   * @param resource The {@link ChangeCalibrationOffsetResource} payload
+   * @param ifMatch The version of the unit being edited, or {@code null}
+   * @param authentication The authenticated principal, whose name identifies the caller
+   * @return The updated {@link EquipmentResource}, or the failure status of the change
+   */
+  @PutMapping(value = "/{equipmentId}/calibration", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("hasAuthority('" + RoleAuthorities.ROLE_OWNER + "')")
+  @Operation(
+      summary = "Change the probe calibration offset",
+      description = "Replaces the offset the edge gateway adds to the raw probe temperature of one of the "
+          + "authenticated owner's units, to compensate the DHT11 error against a reference thermometer. "
+          + "The offset must lie within -5 to +5 °C; otherwise the request is rejected with 400. An accepted "
+          + "offset increments config_version so the gateway applies it on its next poll; readings keep "
+          + "the raw value next to the calibrated one.",
+      security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponses(value = {
+      @ApiResponse(
+          responseCode = "200",
+          description = "Calibration offset updated",
+          content = @Content(schema = @Schema(implementation = EquipmentResource.class))),
+      @ApiResponse(responseCode = "400", description = "VALIDATION_ERROR - offset outside -5 to +5 °C"),
+      @ApiResponse(responseCode = "401", description = "Unauthorized - JWT token required or invalid"),
+      @ApiResponse(responseCode = "403", description = "Forbidden - the authenticated account has no owner profile"),
+      @ApiResponse(responseCode = "404", description = "No such equipment is reachable by the caller"),
+      @ApiResponse(responseCode = "409", description = "CONCURRENT_MODIFICATION_CONFLICT - If-Match names a version other than the current one")
+  })
+  public ResponseEntity<?> changeCalibrationOffset(
+      @PathVariable
+      @Parameter(description = "Equipment unique identifier", example = "10", required = true)
+      Long equipmentId,
+      @Valid @RequestBody ChangeCalibrationOffsetResource resource,
+      @RequestHeader(value = IfMatchHeaderAssembler.IF_MATCH_HEADER, required = false)
+      @Parameter(description = "Version of the unit being edited, as read from its version property", example = "\"2\"")
+      String ifMatch,
+      Authentication authentication) {
+    var command = ChangeCalibrationOffsetCommandFromResourceAssembler.toCommandFromResource(
         equipmentId, authentication.getName(), resource, ifMatch);
     return ResponseEntityAssembler.toResponseEntityFromResult(
         equipmentCommandService.handle(command),

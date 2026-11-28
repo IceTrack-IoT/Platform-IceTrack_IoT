@@ -1,6 +1,7 @@
 package pe.edu.upc.ice.track.platform.monitoring.infrastructure.persistence.jpa.assemblers;
 
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.AlertPolicy;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.DoorPolicy;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.EquipmentId;
 import pe.edu.upc.ice.track.platform.monitoring.infrastructure.persistence.jpa.entities.AlertPolicyPersistenceEntity;
 
@@ -18,6 +19,9 @@ public final class AlertPolicyPersistenceAssembler {
     entity.setHysteresisMarginCelsius(policy.getHysteresisMargin().celsius());
     entity.setMissedSyncWindowsForOffline(policy.getMissedSyncWindowsForOffline());
     entity.setActive(policy.isActive());
+    entity.setDoorOpenLightThresholdPercent(policy.getDoorPolicy().lightThresholdPercent());
+    entity.setDoorOpenAlertMinutes(policy.getDoorPolicy().alertMinutes());
+    entity.setLightDebounceSeconds(policy.getDoorPolicy().lightDebounceSeconds());
     return entity;
   }
 
@@ -27,6 +31,9 @@ public final class AlertPolicyPersistenceAssembler {
         entity.getSustainedExcursionMinutes(),
         entity.getHysteresisMarginCelsius(), entity.getMissedSyncWindowsForOffline());
     policy.assignId(entity.getId());
+    policy.restoreDoorPolicy(DoorPolicy.platformDefault().merge(
+        entity.getDoorOpenLightThresholdPercent(), entity.getDoorOpenAlertMinutes(),
+        entity.getLightDebounceSeconds()));
     if (!entity.isActive()) {
       policy.deactivate();
     }

@@ -82,6 +82,12 @@ public class Equipment extends AbstractDomainAggregateRoot<Equipment> {
   private StatusEquipment status;
   private boolean online;
   private TemperatureThreshold temperatureThreshold;
+
+  /**
+   * Offset, in Celsius, the edge gateway adds to the raw probe temperature to compensate the
+   * probe's error against a reference thermometer. Between -5 and +5; 0 means uncalibrated.
+   */
+  private double calibrationOffsetCelsius;
   private Integer reminderIntervalDays;
   private Instant lastReadingAt;
   private Double lastKnownTemperature;
@@ -230,6 +236,32 @@ public class Equipment extends AbstractDomainAggregateRoot<Equipment> {
   public void changeThreshold(TemperatureThreshold temperatureThreshold) {
     this.temperatureThreshold = Objects.requireNonNull(temperatureThreshold, "temperatureThreshold must not be null");
     registerDomainEvent(TemperatureThresholdUpdatedEvent.from(this));
+  }
+
+  /** Largest calibration offset, in Celsius, in either direction. */
+  public static final double MAX_CALIBRATION_OFFSET_CELSIUS = 5.0;
+
+  /**
+   * Replaces the calibration offset of the unit's probe. The application layer increments
+   * {@code configVersion} afterwards, so the edge gateway applies it on its next poll.
+   *
+   * @param offsetCelsius the new offset, from -5 to +5 °C
+   * @throws IllegalArgumentException when the offset is outside that range
+   */
+  public void changeCalibrationOffset(double offsetCelsius) {
+    if (Double.isNaN(offsetCelsius) || Math.abs(offsetCelsius) > MAX_CALIBRATION_OFFSET_CELSIUS) {
+      throw new IllegalArgumentException("calibration_offset_celsius must be between -5 and 5");
+    }
+    this.calibrationOffsetCelsius = offsetCelsius;
+  }
+
+  /**
+   * Restores the stored calibration offset when rebuilding the aggregate.
+   *
+   * @param offsetCelsius the stored offset, or {@code null} for an uncalibrated unit
+   */
+  public void restoreCalibrationOffset(Double offsetCelsius) {
+    this.calibrationOffsetCelsius = offsetCelsius == null ? 0.0 : offsetCelsius;
   }
 
   /**

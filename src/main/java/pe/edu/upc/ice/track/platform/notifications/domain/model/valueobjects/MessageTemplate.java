@@ -49,6 +49,12 @@ public record MessageTemplate(String key, Map<String, Object> params) {
   /** A maintenance window closed on a unit. */
   public static final String MAINTENANCE_WINDOW_CLOSED = "maintenance_window.closed";
 
+  /** The door of a unit stayed open longer than its configured limit. */
+  public static final String ALERT_DOOR_OPEN_RAISED = "alert.door_open.raised";
+
+  /** A hardware button press was rejected because the daily window allowance was used up. */
+  public static final String MAINTENANCE_BUTTON_LIMIT_REACHED = "maintenance_window.button_limit_reached";
+
   /**
    * Key of a notification stored before templates were recorded. No client knows it, so the English
    * {@code message} is always shown for it.

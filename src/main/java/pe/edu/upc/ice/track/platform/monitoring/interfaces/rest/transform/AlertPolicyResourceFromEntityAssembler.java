@@ -15,6 +15,9 @@ public final class AlertPolicyResourceFromEntityAssembler {
         policy.isPlatformDefault() ? null : policy.getEquipmentId().equipmentId(),
         policy.getSustainedExcursionMinutes(),
         policy.getHysteresisMargin().celsius(), policy.getMissedSyncWindowsForOffline(),
-        policy.isActive());
+        policy.isActive(),
+        policy.getDoorPolicy().lightThresholdPercent(),
+        policy.getDoorPolicy().alertMinutes(),
+        policy.getDoorPolicy().lightDebounceSeconds());
   }
 }

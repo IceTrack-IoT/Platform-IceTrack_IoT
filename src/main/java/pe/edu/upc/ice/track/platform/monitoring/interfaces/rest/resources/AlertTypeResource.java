@@ -16,7 +16,9 @@ import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.AlertT
     example = "TEMPERATURE_EXCURSION")
 public enum AlertTypeResource {
   TEMPERATURE_EXCURSION,
-  DEVICE_OFFLINE;
+  DEVICE_OFFLINE,
+  DOOR_OPEN,
+  SENSOR_FAULT;
 
   /**
    * Translates this REST constant into its domain counterpart.

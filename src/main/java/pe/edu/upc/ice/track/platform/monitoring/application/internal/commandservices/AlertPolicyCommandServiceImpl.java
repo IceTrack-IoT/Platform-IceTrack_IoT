@@ -55,9 +55,12 @@ public class AlertPolicyCommandServiceImpl implements AlertPolicyCommandService 
           .orElseGet(() -> new AlertPolicy(
               new EquipmentId(command.equipmentId()), command.sustainedExcursionMinutes(),
               command.hysteresisMarginCelsius(), command.missedSyncWindowsForOffline()));
+      var doorPolicy = policy.getDoorPolicy().merge(
+          command.doorOpenLightThresholdPercent(), command.doorOpenAlertMinutes(),
+          command.lightDebounceSeconds());
       policy.updatePolicy(
           command.sustainedExcursionMinutes(), command.hysteresisMarginCelsius(),
-          command.missedSyncWindowsForOffline());
+          command.missedSyncWindowsForOffline(), doorPolicy);
       return Result.success(alertPolicyRepository.save(policy));
     } catch (IllegalArgumentException e) {
       return Result.failure(ApplicationError.validationError(ALERT_POLICY_RESOURCE, e.getMessage()));

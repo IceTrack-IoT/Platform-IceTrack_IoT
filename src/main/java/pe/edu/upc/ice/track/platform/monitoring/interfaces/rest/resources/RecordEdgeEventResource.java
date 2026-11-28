@@ -5,6 +5,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -80,6 +81,20 @@ public record RecordEdgeEventResource(
     @Schema(description = "event_uid of the MAINTENANCE_WINDOW_STARTED event that opened the window being ended; "
         + "optional with MAINTENANCE_WINDOW_ENDED, the unit's active window is ended without it",
         example = "0b6d1d2e-3c4f-4a5b-8c7d-9e0f1a2b3c4d", nullable = true)
-    UUID startEventUid
+    UUID startEventUid,
+    @Schema(description = "Why the probe fault was detected or cleared: INVALID_READINGS or FROZEN_VALUE; "
+        + "required for SENSOR_FAULT_DETECTED", example = "INVALID_READINGS", nullable = true,
+        allowableValues = {"INVALID_READINGS", "FROZEN_VALUE"})
+    String reason,
+    @PositiveOrZero(message = "{validation.positive-or-zero}")
+    @Schema(description = "Seconds the door was open; required for DOOR_CLOSED, sent with DOOR_OPEN_LIMIT_EXCEEDED",
+        example = "240", nullable = true)
+    Integer durationSeconds,
+    @Schema(description = "Whether the PIR detected presence during the door opening; null when presence was "
+        + "unavailable, which is stored as unavailable, not as false", example = "true", nullable = true)
+    Boolean presenceDetected,
+    @Schema(description = "Whether the door event happened during a maintenance window, by the gateway state",
+        example = "false", nullable = true)
+    Boolean duringMaintenance
 ) {
 }

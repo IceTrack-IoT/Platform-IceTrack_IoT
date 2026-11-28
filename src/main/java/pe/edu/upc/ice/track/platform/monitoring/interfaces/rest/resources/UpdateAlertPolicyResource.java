@@ -3,6 +3,8 @@ package pe.edu.upc.ice.track.platform.monitoring.interfaces.rest.resources;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
@@ -38,6 +40,21 @@ public record UpdateAlertPolicyResource(
     @Positive(message = "{validation.positive}")
     @Schema(description = "Number of missed synchronization windows before a device is considered offline",
         example = "3")
-    Integer missedSyncWindowsForOffline
+    Integer missedSyncWindowsForOffline,
+    @Min(value = 1, message = "{validation.alert-policy.door-light-threshold}")
+    @Max(value = 100, message = "{validation.alert-policy.door-light-threshold}")
+    @Schema(description = "Light level, 1 to 100 %, above which the door counts as open; omitted keeps the "
+        + "current value (default 30)", example = "30", nullable = true)
+    Integer doorOpenLightThresholdPercent,
+    @Min(value = 1, message = "{validation.alert-policy.door-alert-minutes}")
+    @Max(value = 60, message = "{validation.alert-policy.door-alert-minutes}")
+    @Schema(description = "Minutes, 1 to 60, a door may stay open before a DOOR_OPEN alert; omitted keeps "
+        + "the current value (default 3)", example = "3", nullable = true)
+    Integer doorOpenAlertMinutes,
+    @Min(value = 1, message = "{validation.alert-policy.light-debounce}")
+    @Max(value = 60, message = "{validation.alert-policy.light-debounce}")
+    @Schema(description = "Seconds, 1 to 60, the light must stay above the threshold before an opening is "
+        + "recorded; omitted keeps the current value (default 5)", example = "5", nullable = true)
+    Integer lightDebounceSeconds
 ) {
 }
