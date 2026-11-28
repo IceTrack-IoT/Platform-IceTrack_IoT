@@ -104,6 +104,10 @@ public class EquipmentPersistenceEntity extends AuditableAbstractPersistenceEnti
   @Column(name = "threshold_max_celsius", nullable = false)
   private Double thresholdMaxCelsius;
 
+  /** Calibration offset of the unit's probe, in Celsius; null reads as 0. */
+  @Column(name = "calibration_offset_celsius")
+  private Double calibrationOffsetCelsius;
+
   /**
    * When the last reading was received. Written by the Monitoring and Alerting context, read and
    * exposed here; nullable because a unit may not have reported yet.

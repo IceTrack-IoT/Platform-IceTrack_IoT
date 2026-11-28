@@ -56,6 +56,10 @@ public class EdgeConfigurationQueryServiceImpl implements EdgeConfigurationQuery
         policy.sustainedExcursionMinutes(),
         policy.hysteresisMarginCelsius(),
         policy.missedSyncWindowsForOffline(),
-        grants));
+        grants,
+        policy.doorOpenLightThresholdPercent(),
+        policy.doorOpenAlertMinutes(),
+        policy.lightDebounceSeconds(),
+        externalAssetManagementService.fetchCalibrationOffset(equipmentId)));
   }
 }

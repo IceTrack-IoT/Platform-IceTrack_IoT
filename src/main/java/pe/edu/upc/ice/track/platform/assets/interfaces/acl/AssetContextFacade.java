@@ -106,6 +106,17 @@ public class AssetContextFacade {
   }
 
   /**
+   * Returns the calibration offset the edge gateway adds to a unit's raw probe temperature.
+   *
+   * @param equipmentId identifier of the equipment
+   * @return the offset in Celsius, or empty when the unit does not exist
+   */
+  @Transactional(readOnly = true)
+  public Optional<Double> getEquipmentCalibrationOffset(Long equipmentId) {
+    return findAnyEquipment(equipmentId).map(Equipment::getCalibrationOffsetCelsius);
+  }
+
+  /**
    * Returns the version of the configuration a unit's edge gateway must enforce.
    *
    * <p>Device Management uses it as the ETag of the gateway's configuration poll. It is read

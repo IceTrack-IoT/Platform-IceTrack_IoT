@@ -10,6 +10,7 @@ import pe.edu.upc.ice.track.platform.assets.application.internal.outboundservice
 import pe.edu.upc.ice.track.platform.assets.domain.model.aggregates.Equipment;
 import pe.edu.upc.ice.track.platform.assets.domain.model.commands.BumpConfigVersionCommand;
 import pe.edu.upc.ice.track.platform.assets.domain.model.commands.ChangeStatusCommand;
+import pe.edu.upc.ice.track.platform.assets.domain.model.commands.ChangeCalibrationOffsetCommand;
 import pe.edu.upc.ice.track.platform.assets.domain.model.commands.ChangeThresholdCommand;
 import pe.edu.upc.ice.track.platform.assets.domain.model.commands.EnterMaintenanceCommand;
 import pe.edu.upc.ice.track.platform.assets.domain.model.commands.LeaveMaintenanceCommand;
@@ -165,6 +166,32 @@ public class EquipmentCommandServiceImpl implements EquipmentCommandService {
         throw e;
       } catch (Exception e) {
         return Result.failure(ApplicationError.unexpected("Equipment threshold update", e.getMessage()));
+      }
+    });
+  }
+
+  // inherited javadoc
+  @Override
+  @Transactional
+  public Result<Equipment, ApplicationError> handle(ChangeCalibrationOffsetCommand command) {
+    return reachableEquipment(command.equipmentId(), command.username(), command.expectedVersion()).flatMap(equipment -> {
+      try {
+        if (command.calibrationOffsetCelsius() == null) {
+          throw new IllegalArgumentException("calibration_offset_celsius is required");
+        }
+        equipment.changeCalibrationOffset(command.calibrationOffsetCelsius());
+        var savedEquipment = equipmentRepository.save(equipment);
+        // The edge gateway applies the offset on its next configuration poll.
+        var configVersion = equipmentRepository.incrementConfigVersion(savedEquipment.getEquipmentId());
+        log.info("Changed calibration offset of equipment {} to {}C; edge configuration version {}",
+            savedEquipment.getEquipmentId(), command.calibrationOffsetCelsius(), configVersion.orElse(null));
+        return Result.success(equipmentRepository.findById(savedEquipment.getEquipmentId()).orElse(savedEquipment));
+      } catch (IllegalArgumentException e) {
+        return Result.failure(ApplicationError.validationError(EQUIPMENT_RESOURCE, e.getMessage()));
+      } catch (OptimisticLockingFailureException e) {
+        throw e;
+      } catch (Exception e) {
+        return Result.failure(ApplicationError.unexpected("Equipment calibration update", e.getMessage()));
       }
     });
   }

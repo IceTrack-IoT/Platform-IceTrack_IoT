@@ -19,7 +19,9 @@ public enum NotificationTypeResource {
   SENSOR_FAILURE,
   SERVICE_REQUEST_UPDATE,
   MAINTENANCE_WINDOW,
-  UNLINKED_MAINTENANCE_WINDOW;
+  UNLINKED_MAINTENANCE_WINDOW,
+  DOOR_OPEN,
+  MAINTENANCE_BUTTON_LIMIT;
 
   /**
    * Translates this REST constant into its domain counterpart.

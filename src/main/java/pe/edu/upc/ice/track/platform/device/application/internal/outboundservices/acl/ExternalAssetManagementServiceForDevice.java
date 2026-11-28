@@ -62,6 +62,16 @@ public class ExternalAssetManagementServiceForDevice {
   }
 
   /**
+   * Reads the calibration offset of a unit's probe.
+   *
+   * @param equipmentId the unit
+   * @return the offset in Celsius, 0 when the unit does not exist
+   */
+  public double fetchCalibrationOffset(Long equipmentId) {
+    return assetContextFacade.getEquipmentCalibrationOffset(equipmentId).orElse(0.0);
+  }
+
+  /**
    * @param siteId  identifier of the site
    * @param ownerId identifier of the owner expected to own it
    * @return {@code true} only when the site exists and belongs to that owner

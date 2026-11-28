@@ -51,4 +51,13 @@ public class AlertPolicyPersistenceEntity {
    */
   @Column(nullable = false)
   private boolean active;
+
+  /** Light level above which the door counts as open; null reads as the default. */
+  private Integer doorOpenLightThresholdPercent;
+
+  /** Minutes an opening may last before the door alert opens; null reads as the default. */
+  private Integer doorOpenAlertMinutes;
+
+  /** Seconds the light must stay above the threshold; null reads as the default. */
+  private Integer lightDebounceSeconds;
 }

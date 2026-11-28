@@ -15,6 +15,7 @@ import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.MarkAll
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.MarkNotificationAsReadCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.MarkNotificationsAsReadCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyAlertRaisedCommand;
+import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyMaintenanceButtonLimitReachedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyMaintenanceWindowClosedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyMaintenanceWindowOpenedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyServiceRequestCanceledCommand;
@@ -192,6 +193,10 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
           .with("equipment_name", equipmentName)
           .with("silent_minutes", command.silentMinutes())
           .build();
+      case DOOR_OPEN -> MessageTemplate.of(MessageTemplate.ALERT_DOOR_OPEN_RAISED)
+          .with("equipment_id", equipmentId)
+          .with("equipment_name", equipmentName)
+          .build();
       default -> MessageTemplate.of(MessageTemplate.ALERT_SENSOR_FAILURE_RAISED)
           .with("equipment_id", equipmentId)
           .with("equipment_name", equipmentName)
@@ -324,6 +329,26 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
         .build();
     return Optional.of(deliver(owner.get(), command.equipmentId(), command.serviceRequestId(),
         NotificationType.MAINTENANCE_WINDOW, NotificationSeverity.INFO, message, template));
+  }
+
+  /** Tells the owner of the unit that a hardware button press was rejected by the daily limit. */
+  @Override
+  public Optional<Notification> handle(NotifyMaintenanceButtonLimitReachedCommand command) {
+    var owner = externalAssetManagementService.fetchEquipmentOwnerId(command.equipmentId());
+    if (owner.isEmpty()) {
+      log.warn("Unable to notify the button limit of equipment {}: no owner found for it or its site.",
+          command.equipmentId());
+      return Optional.empty();
+    }
+    var template = MessageTemplate.of(MessageTemplate.MAINTENANCE_BUTTON_LIMIT_REACHED)
+        .with("equipment_id", command.equipmentId())
+        .with("equipment_name", equipmentNameOf(command.equipmentId()))
+        .build();
+    return Optional.of(deliver(owner.get(), command.equipmentId(), null,
+        NotificationType.MAINTENANCE_BUTTON_LIMIT, NotificationSeverity.WARNING,
+        messageComposer.compose("notification.maintenance-button-limit-reached",
+            command.equipmentId(), command.occurredAt()),
+        template));
   }
 
   /**
@@ -462,6 +487,13 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
     }
     if (command.type() == NotificationType.DEVICE_OFFLINE && command.silentMinutes() != null) {
       return "%s stopped reporting: no reading for %d minutes.".formatted(unit, command.silentMinutes());
+    }
+    if (command.type() == NotificationType.DOOR_OPEN) {
+      return "%s: the door has been open longer than its configured limit.".formatted(unit);
+    }
+    if (command.type() == NotificationType.SENSOR_FAILURE) {
+      return ("%s: the temperature probe reports invalid or frozen readings; the temperature shown may "
+          + "not be reliable. Check or replace the sensor.").formatted(unit);
     }
     if (command.peakTemperature() == null) {
       return "%s reported a new %s alert.".formatted(unit, command.type().name());

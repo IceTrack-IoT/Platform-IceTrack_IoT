@@ -31,7 +31,8 @@ public class ExternalMonitoringServiceForDevice {
   public AlertPolicyValues fetchApplicableAlertPolicy(Long equipmentId) {
     var settings = monitoringContextFacade.fetchApplicableAlertPolicy(equipmentId);
     return new AlertPolicyValues(
-        settings.sustainedExcursionMinutes(), settings.hysteresisMarginCelsius(), settings.missedSyncWindowsForOffline());
+        settings.sustainedExcursionMinutes(), settings.hysteresisMarginCelsius(), settings.missedSyncWindowsForOffline(),
+        settings.doorOpenLightThresholdPercent(), settings.doorOpenAlertMinutes(), settings.lightDebounceSeconds());
   }
 
   /**
@@ -56,6 +57,7 @@ public class ExternalMonitoringServiceForDevice {
    * @param missedSyncWindowsForOffline missed synchronization windows before a device counts as offline
    */
   public record AlertPolicyValues(int sustainedExcursionMinutes, double hysteresisMarginCelsius,
-                                  int missedSyncWindowsForOffline) {
+                                  int missedSyncWindowsForOffline, int doorOpenLightThresholdPercent,
+                                  int doorOpenAlertMinutes, int lightDebounceSeconds) {
   }
 }

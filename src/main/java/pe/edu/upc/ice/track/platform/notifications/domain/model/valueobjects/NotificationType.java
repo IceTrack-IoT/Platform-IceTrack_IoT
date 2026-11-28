@@ -19,5 +19,11 @@ public enum NotificationType {
   MAINTENANCE_WINDOW,
 
   /** A maintenance window opened on one of the recipient's units with no service request to attribute it to. */
-  UNLINKED_MAINTENANCE_WINDOW
+  UNLINKED_MAINTENANCE_WINDOW,
+
+  /** The door of one of the recipient's units stayed open longer than its configured limit. */
+  DOOR_OPEN,
+
+  /** The hardware button of one of the recipient's units was pressed past its daily window allowance. */
+  MAINTENANCE_BUTTON_LIMIT
 }

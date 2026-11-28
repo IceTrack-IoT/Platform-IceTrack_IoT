@@ -1,6 +1,7 @@
 package pe.edu.upc.ice.track.platform.monitoring.application.internal.commandservices;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -10,6 +11,7 @@ import pe.edu.upc.ice.track.platform.monitoring.application.results.EdgeEventOut
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.Alert;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.AlertPolicy;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.EdgeEvent;
+import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.MaintenanceWindow;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.SensorReading;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.commands.RecordEdgeEventCommand;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects.AlertType;
@@ -19,8 +21,10 @@ import pe.edu.upc.ice.track.platform.monitoring.domain.repositories.AlertPolicyR
 import pe.edu.upc.ice.track.platform.monitoring.domain.repositories.AlertRepository;
 import pe.edu.upc.ice.track.platform.monitoring.domain.repositories.EdgeEventRepository;
 import pe.edu.upc.ice.track.platform.monitoring.domain.repositories.SensorReadingRepository;
+import pe.edu.upc.ice.track.platform.monitoring.interfaces.events.MaintenanceButtonLimitReachedIntegrationEvent;
 
 import java.time.Duration;
+import java.time.Instant;
 
 /**
  * Default implementation of {@link EdgeEventCommandService}.
@@ -37,6 +41,10 @@ import java.time.Duration;
  * transaction - alert or window change included - is rolled back, and it is answered as a duplicate
  * too. That is why the work runs in a {@link TransactionTemplate}: the violation must be caught after
  * the rollback, outside the transaction.</p>
+ *
+ * <p>Sensor fault and door events open and resolve WARNING alerts of their own type, one active per
+ * unit and type. An over-limit door opening inside a maintenance window opens no alert. A rejected
+ * button press is stored and announced so the owner learns about the repeated use.</p>
  */
 @Service
 @Slf4j
@@ -48,6 +56,7 @@ public class EdgeEventCommandServiceImpl implements EdgeEventCommandService {
   private final SensorReadingRepository sensorReadingRepository;
   private final MaintenanceWindowEventProcessor maintenanceWindowEventProcessor;
   private final TransactionTemplate transactionTemplate;
+  private final ApplicationEventPublisher eventPublisher;
 
   public EdgeEventCommandServiceImpl(
       EdgeEventRepository edgeEventRepository,
@@ -55,13 +64,15 @@ public class EdgeEventCommandServiceImpl implements EdgeEventCommandService {
       AlertPolicyRepository alertPolicyRepository,
       SensorReadingRepository sensorReadingRepository,
       MaintenanceWindowEventProcessor maintenanceWindowEventProcessor,
-      PlatformTransactionManager transactionManager) {
+      PlatformTransactionManager transactionManager,
+      ApplicationEventPublisher eventPublisher) {
     this.edgeEventRepository = edgeEventRepository;
     this.alertRepository = alertRepository;
     this.alertPolicyRepository = alertPolicyRepository;
     this.sensorReadingRepository = sensorReadingRepository;
     this.maintenanceWindowEventProcessor = maintenanceWindowEventProcessor;
     this.transactionTemplate = new TransactionTemplate(transactionManager);
+    this.eventPublisher = eventPublisher;
   }
 
   // inherited javadoc
@@ -96,7 +107,58 @@ public class EdgeEventCommandServiceImpl implements EdgeEventCommandService {
       case THERMAL_EXCURSION_DETECTED, THERMAL_EXCURSION_NORMALIZED -> processExcursion(command);
       case MAINTENANCE_WINDOW_STARTED -> storeWindowEvent(command, maintenanceWindowEventProcessor.start(command));
       case MAINTENANCE_WINDOW_ENDED -> storeWindowEvent(command, maintenanceWindowEventProcessor.end(command));
+      case SENSOR_FAULT_DETECTED -> openConditionAlert(command, AlertType.SENSOR_FAULT);
+      case SENSOR_FAULT_CLEARED, DOOR_CLOSED -> resolveConditionAlert(command, alertTypeOf(command.type()));
+      case DOOR_OPENED -> store(command, EdgeEventResult.EVENT_RECORDED, null, null);
+      case DOOR_OPEN_LIMIT_EXCEEDED -> processDoorOverLimit(command);
+      case MAINTENANCE_BUTTON_LIMIT_REACHED -> {
+        eventPublisher.publishEvent(
+            new MaintenanceButtonLimitReachedIntegrationEvent(command.equipmentId(), command.occurredAt()));
+        yield store(command, EdgeEventResult.EVENT_RECORDED, null, null);
+      }
     };
+  }
+
+  private static AlertType alertTypeOf(EdgeEventType type) {
+    return type == EdgeEventType.DOOR_CLOSED ? AlertType.DOOR_OPEN : AlertType.SENSOR_FAULT;
+  }
+
+  private EdgeEvent processDoorOverLimit(RecordEdgeEventCommand command) {
+    var coveringWindow = maintenanceWindowEventProcessor.findCovering(command.equipmentId(), command.occurredAt());
+    if (Boolean.TRUE.equals(command.details().duringMaintenance()) || coveringWindow.isPresent()) {
+      return store(command, EdgeEventResult.SUPPRESSED_BY_MAINTENANCE, null,
+          coveringWindow.map(MaintenanceWindow::getId).orElse(null));
+    }
+    return openConditionAlert(command, AlertType.DOOR_OPEN);
+  }
+
+  private EdgeEvent openConditionAlert(RecordEdgeEventCommand command, AlertType type) {
+    var activeAlert = alertRepository.findOpenAlertByEquipmentIdAndType(command.equipmentId(), type);
+    if (activeAlert.isPresent()) {
+      return store(command, EdgeEventResult.ALERT_ALREADY_ACTIVE, activeAlert.get().getId(), null);
+    }
+    var alert = type == AlertType.DOOR_OPEN
+        ? Alert.raisedForDoorOpen(command.equipmentId(), doorOpenedAt(command))
+        : Alert.raisedForSensorFault(command.equipmentId(), command.occurredAt());
+    var saved = alertRepository.save(alert);
+    saved.onRaised();
+    alertRepository.save(saved);
+    return store(command, EdgeEventResult.ALERT_OPENED, saved.getId(), null);
+  }
+
+  private static Instant doorOpenedAt(RecordEdgeEventCommand command) {
+    var duration = command.details().durationSeconds();
+    return duration == null ? command.occurredAt() : command.occurredAt().minusSeconds(duration);
+  }
+
+  private EdgeEvent resolveConditionAlert(RecordEdgeEventCommand command, AlertType type) {
+    var activeAlert = alertRepository.findOpenAlertByEquipmentIdAndType(command.equipmentId(), type);
+    if (activeAlert.isEmpty()) {
+      return store(command, EdgeEventResult.NO_ACTIVE_ALERT, null, null);
+    }
+    var alert = activeAlert.get();
+    alert.resolveFromEdge(null, command.occurredAt());
+    return store(command, EdgeEventResult.ALERT_RESOLVED, alertRepository.save(alert).getId(), null);
   }
 
   /**
@@ -165,7 +227,8 @@ public class EdgeEventCommandServiceImpl implements EdgeEventCommandService {
                           Long maintenanceWindowId) {
     var stored = edgeEventRepository.save(new EdgeEvent(
         null, command.eventUid(), command.deviceId(), command.equipmentId(), command.type(), command.occurredAt(),
-        command.temperatureCelsius(), command.peakTemperatureCelsius(), result, alertId, maintenanceWindowId));
+        command.temperatureCelsius(), command.peakTemperatureCelsius(), result, alertId, maintenanceWindowId,
+        command.details()));
     log.info("Edge event {} ({}) from device {} on equipment {}: {} (alert {}, maintenance window {})",
         stored.getEventUid(), stored.getType(), stored.getDeviceId(), stored.getEquipmentId(), result, alertId,
         maintenanceWindowId);

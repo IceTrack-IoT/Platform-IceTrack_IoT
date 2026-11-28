@@ -76,7 +76,8 @@ public class AlertRaisedEventListener {
     return switch (alertType) {
       case "TEMPERATURE_EXCURSION" -> NotificationType.TEMPERATURE_EXCURSION;
       case "DEVICE_OFFLINE" -> NotificationType.DEVICE_OFFLINE;
-      case "SENSOR_FAILURE" -> NotificationType.SENSOR_FAILURE;
+      case "SENSOR_FAILURE", "SENSOR_FAULT" -> NotificationType.SENSOR_FAILURE;
+      case "DOOR_OPEN" -> NotificationType.DOOR_OPEN;
       default -> throw new IllegalArgumentException("Unmapped alert type: " + alertType);
     };
   }

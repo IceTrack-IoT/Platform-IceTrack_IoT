@@ -31,6 +31,13 @@ public record AlertPolicyResource(
     Integer missedSyncWindowsForOffline,
 
     @Schema(description = "Whether this policy is currently active", example = "true")
-    boolean active
+    boolean active,
+    @Schema(description = "Light level, in percent, above which the door counts as open", example = "30")
+    Integer doorOpenLightThresholdPercent,
+    @Schema(description = "Minutes a door may stay open before a DOOR_OPEN alert", example = "3")
+    Integer doorOpenAlertMinutes,
+    @Schema(description = "Seconds the light must stay above the threshold before an opening is recorded",
+        example = "5")
+    Integer lightDebounceSeconds
 ) {
 }

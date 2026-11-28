@@ -28,5 +28,39 @@ public enum EdgeEventType {
   /**
    * The gateway ended the unit's maintenance window, with a closure reason.
    */
-  MAINTENANCE_WINDOW_ENDED
+  MAINTENANCE_WINDOW_ENDED,
+
+  /**
+   * The probe delivered invalid readings in a row ({@code INVALID_READINGS}) or a value frozen while
+   * the rest of the reading changed ({@code FROZEN_VALUE}). Opens a WARNING sensor fault alert unless
+   * one is already active.
+   */
+  SENSOR_FAULT_DETECTED,
+
+  /**
+   * The probe delivered valid readings again. Resolves the active sensor fault alert.
+   */
+  SENSOR_FAULT_CLEARED,
+
+  /**
+   * The light level showed the unit's door open. Recorded as context for later door events.
+   */
+  DOOR_OPENED,
+
+  /**
+   * The door stayed open longer than the configured limit. Opens a WARNING door alert unless one is
+   * already active or the opening happened during maintenance.
+   */
+  DOOR_OPEN_LIMIT_EXCEEDED,
+
+  /**
+   * The door closed, with the opening duration. Resolves the active door alert.
+   */
+  DOOR_CLOSED,
+
+  /**
+   * A long press on the hardware button was rejected because the daily limit of button windows was
+   * reached. Notifies the owner of the repeated use.
+   */
+  MAINTENANCE_BUTTON_LIMIT_REACHED
 }

@@ -64,6 +64,22 @@ public class EdgeEventPersistenceEntity extends AuditableAbstractPersistenceEnti
   @Column(name = "maintenance_window_id")
   private Long maintenanceWindowId;
 
+  /** Why a sensor fault was detected or cleared; null for other events. */
+  @Column(name = "reason", length = 32)
+  private String reason;
+
+  /** How long the door was open; null for events without a duration. */
+  @Column(name = "duration_seconds")
+  private Integer durationSeconds;
+
+  /** Whether presence was detected during the door opening; null when unavailable. */
+  @Column(name = "presence_detected")
+  private Boolean presenceDetected;
+
+  /** Whether the door event happened during maintenance, as reported by the gateway. */
+  @Column(name = "during_maintenance")
+  private Boolean duringMaintenance;
+
   public EdgeEventPersistenceEntity() {
   }
 }

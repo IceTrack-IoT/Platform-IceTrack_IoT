@@ -241,6 +241,8 @@ What creates a notification, and for whom:
 | `alert.temperature_excursion.raised` | `equipment_id`, `equipment_name`, `temperature`, `limit` (`MAX` or `MIN`), `threshold` |
 | `alert.device_offline.raised` | `equipment_id`, `equipment_name`, `silent_minutes` |
 | `alert.sensor_failure.raised` | `equipment_id`, `equipment_name` |
+| `alert.door_open.raised` | `equipment_id`, `equipment_name` |
+| `maintenance_window.button_limit_reached` | `equipment_id`, `equipment_name` |
 | `service_request.assigned` | `service_request_id`, `equipment_name`, `technician_name` |
 | `service_request.unassigned` | `service_request_id`, `equipment_name` |
 | `service_request.rejected` | `service_request_id`, `equipment_name`, `reason` |
@@ -310,10 +312,11 @@ Any of the following is rejected with `400` "Invalid reading payload" and nothin
 **Configuration version.** Every equipment has a `config_version` (returned in `EquipmentResponse`), starting at `1`. It goes up by one, atomically, whenever anything the gateway enforces changes:
 
 - the threshold (`PUT /api/v1/assets/equipments/{id}/threshold`, whose response already carries the new version);
-- the unit's alert policy;
+- the probe calibration offset (`PUT /api/v1/assets/equipments/{id}/calibration`, `calibration_offset_celsius` from -5 to +5 °C, `400 VALIDATION_ERROR` outside it; returned as `calibration_offset_celsius` in `EquipmentResponse`);
+- the unit's alert policy, including its door policy: `door_open_light_threshold_percent` (1-100, default 30), `door_open_alert_minutes` (1-60, default 3) and `light_debounce_seconds` (1-60, default 5), optional in `PUT /api/v1/alert-policies` (an omitted value keeps the current one);
 - an edge grant of one of its service requests being issued or revoked.
 
-**Configuration poll** (`GET /api/v1/devices/me/config`, `X-API-Key`): returns `config_version`, `min_celsius`, `max_celsius`, `sustained_excursion_minutes`, `hysteresis_margin_celsius`, `missed_sync_windows_for_offline` and `grants` (`sha256`, `technician_id`, `service_request_id`, `expires_at`) for the unit the key is paired with. The `ETag` header is `"<config_version>"`; sending it back in `If-None-Match` answers `304` with an empty body while nothing changed. `404` when the paired unit no longer exists.
+**Configuration poll** (`GET /api/v1/devices/me/config`, `X-API-Key`): returns `config_version`, `min_celsius`, `max_celsius`, `sustained_excursion_minutes`, `hysteresis_margin_celsius`, `missed_sync_windows_for_offline`, `grants` (`sha256`, `technician_id`, `service_request_id`, `expires_at`), `door_open_light_threshold_percent`, `door_open_alert_minutes`, `light_debounce_seconds` and `calibration_offset_celsius` for the unit the key is paired with. The `ETag` header is `"<config_version>"`; sending it back in `If-None-Match` answers `304` with an empty body while nothing changed. `404` when the paired unit no longer exists.
 
 **Edge grants** (`it_grt_` + 64 hex characters; only the SHA-256 digest is stored):
 
@@ -339,8 +342,14 @@ Grants expire after `EDGE_GRANT_TTL_HOURS`. Every issuance and revocation moves 
 | `MAINTENANCE_WINDOW_STARTED` while any other window is active | The active window is kept | `200` `MAINTENANCE_ALREADY_ACTIVE` |
 | `MAINTENANCE_WINDOW_ENDED` (requires `closure_reason`; optional `start_event_uid`) | Closes the window opened by `start_event_uid`, or the active one, at `occurred_at` | `201` `MAINTENANCE_WINDOW_CLOSED` |
 | `MAINTENANCE_WINDOW_ENDED` with no matching open window | Nothing changes | `200` `NO_ACTIVE_MAINTENANCE` |
+| `SENSOR_FAULT_DETECTED` (requires `reason`: `INVALID_READINGS` or `FROZEN_VALUE`) | Opens a `WARNING` `SENSOR_FAULT` alert, never a `DEVICE_OFFLINE` one, since the unit keeps reporting | `201` `ALERT_OPENED`, or `200` `ALERT_ALREADY_ACTIVE` |
+| `SENSOR_FAULT_CLEARED` | Resolves the active `SENSOR_FAULT` alert | `200` `ALERT_RESOLVED` or `NO_ACTIVE_ALERT` |
+| `DOOR_OPENED` (optional `presence_detected`, `during_maintenance`) | Stored as context of the opening | `200` `EVENT_RECORDED` |
+| `DOOR_OPEN_LIMIT_EXCEEDED` (optional `duration_seconds`, `presence_detected`, `during_maintenance`) | Opens a `WARNING` `DOOR_OPEN` alert dated when the door opened, unless one is active or the opening happened during maintenance | `201` `ALERT_OPENED`, `200` `ALERT_ALREADY_ACTIVE` or `SUPPRESSED_BY_MAINTENANCE` |
+| `DOOR_CLOSED` (requires `duration_seconds`) | Resolves the active `DOOR_OPEN` alert, recording its total duration | `200` `ALERT_RESOLVED` or `NO_ACTIVE_ALERT` |
+| `MAINTENANCE_BUTTON_LIMIT_REACHED` | Notifies the owner of the repeated use of the button | `200` `EVENT_RECORDED` |
 
-Every response carries `alert_id` and `maintenance_window_id` (each `null` when it does not apply). A resent `event_uid` answers `200` with the stored outcome; one already used by another device answers `409`. Reading batches no longer open alerts. They only resolve the active one as a fallback for a lost normalization event, and only once every batch of the last `sustained_excursion_minutes` (at least one per minute, all recorded after the excursion began, none taken during maintenance) lies back within range by `hysteresis_margin_celsius` on the breached side.
+`presence_detected` is stored as unavailable when it is `null`, never as nobody present. Every response carries `alert_id` and `maintenance_window_id` (each `null` when it does not apply). A resent `event_uid` answers `200` with the stored outcome; one already used by another device answers `409`. Reading batches no longer open alerts. They only resolve the active one as a fallback for a lost normalization event, and only once every batch of the last `sustained_excursion_minutes` (at least one per minute, all recorded after the excursion began, none taken during maintenance) lies back within range by `hysteresis_margin_celsius` on the breached side.
 
 ## Service requests
 

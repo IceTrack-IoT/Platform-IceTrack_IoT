@@ -35,5 +35,10 @@ public enum EdgeEventResult {
   MAINTENANCE_WINDOW_CLOSED,
 
   /** A maintenance window ended while none was active, or it was already closed; nothing changed. */
-  NO_ACTIVE_MAINTENANCE
+  NO_ACTIVE_MAINTENANCE,
+
+  /**
+   * The event was stored as context without changing any alert or window.
+   */
+  EVENT_RECORDED
 }

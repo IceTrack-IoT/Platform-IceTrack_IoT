@@ -45,6 +45,7 @@ public class EquipmentResourceFromEntityAssembler {
         entity.getLastReadingAt(),
         entity.getLastKnownTemperature(),
         entity.getConfigVersion(),
+        entity.getCalibrationOffsetCelsius(),
         toResourceFromConnectivity(connectivity),
         entity.getVersion() == null ? 0L : entity.getVersion());
   }

@@ -25,6 +25,10 @@ public final class EdgeConfigurationResourceFromResultAssembler {
                 grant.technicianProfileId(),
                 grant.serviceRequestId(),
                 grant.expiresAt().toString()))
-            .toList());
+            .toList(),
+        configuration.doorOpenLightThresholdPercent(),
+        configuration.doorOpenAlertMinutes(),
+        configuration.lightDebounceSeconds(),
+        configuration.calibrationOffsetCelsius());
   }
 }

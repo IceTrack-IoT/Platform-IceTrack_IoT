@@ -5,7 +5,9 @@ package pe.edu.upc.ice.track.platform.monitoring.domain.model.valueobjects;
  */
 public enum AlertType {
   TEMPERATURE_EXCURSION(1),
-  DEVICE_OFFLINE(2);
+  DEVICE_OFFLINE(2),
+  DOOR_OPEN(3),
+  SENSOR_FAULT(4);
 
   private final int value;
 

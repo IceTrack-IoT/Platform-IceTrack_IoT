@@ -187,7 +187,9 @@ public class AlertPoliciesController {
       Authentication authentication) {
     var command = new UpdateAlertPolicyCommand(
         resource.equipmentId(), authentication.getName(), resource.sustainedExcursionMinutes(),
-        resource.hysteresisMarginCelsius(), resource.missedSyncWindowsForOffline());
+        resource.hysteresisMarginCelsius(), resource.missedSyncWindowsForOffline(),
+        resource.doorOpenLightThresholdPercent(), resource.doorOpenAlertMinutes(),
+        resource.lightDebounceSeconds());
     return ResponseEntityAssembler.toResponseEntityFromResult(
         alertPolicyCommandService.handle(command),
         AlertPolicyResourceFromEntityAssembler::toResourceFromEntity,

@@ -7,6 +7,7 @@ import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.MarkAll
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.MarkNotificationAsReadCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.MarkNotificationsAsReadCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyAlertRaisedCommand;
+import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyMaintenanceButtonLimitReachedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyMaintenanceWindowClosedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyMaintenanceWindowOpenedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyServiceRequestCanceledCommand;
@@ -69,6 +70,14 @@ public interface NotificationCommandService {
    * @return The created notification, or empty when no owner could be resolved for the unit
    */
   Optional<Notification> handle(NotifyMaintenanceWindowClosedCommand command);
+
+  /**
+   *  Notifies the owner of a unit that its hardware button was pressed past the daily allowance of
+   *  button maintenance windows, sent as a warning.
+   * @param command The command describing the rejected press
+   * @return The created notification, or empty when no owner could be resolved for the unit
+   */
+  Optional<Notification> handle(NotifyMaintenanceButtonLimitReachedCommand command);
 
   /**
    *  Marks a notification as read and updates its state in the system.

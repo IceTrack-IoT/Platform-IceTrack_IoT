@@ -80,6 +80,10 @@ public record EquipmentResource(
         example = "3")
     Integer configVersion,
 
+    @Schema(description = "Offset, in Celsius, the edge gateway adds to the raw probe temperature; "
+        + "0 when the probe is uncalibrated", example = "-1.5")
+    Double calibrationOffsetCelsius,
+
     @Schema(description = "Connectivity evaluated by the server at read time; read-only",
         accessMode = Schema.AccessMode.READ_ONLY)
     EquipmentConnectivityResource connectivity,
