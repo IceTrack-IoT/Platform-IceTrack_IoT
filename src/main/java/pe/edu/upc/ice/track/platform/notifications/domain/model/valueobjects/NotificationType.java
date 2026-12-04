@@ -25,5 +25,8 @@ public enum NotificationType {
   DOOR_OPEN,
 
   /** The hardware button of one of the recipient's units was pressed past its daily window allowance. */
-  MAINTENANCE_BUTTON_LIMIT
+  MAINTENANCE_BUTTON_LIMIT,
+
+  /** A technician proposed a threshold change to the recipient, or the recipient's proposal was resolved. */
+  THRESHOLD_CHANGE_REQUEST
 }

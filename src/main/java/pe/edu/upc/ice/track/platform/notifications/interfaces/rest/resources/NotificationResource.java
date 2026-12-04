@@ -58,7 +58,9 @@ public record NotificationResource(
         allowableValues = {"alert.temperature_excursion.raised", "alert.device_offline.raised",
             "alert.sensor_failure.raised", "service_request.assigned", "service_request.unassigned",
             "service_request.rejected", "service_request.canceled", "maintenance_window.opened",
-            "maintenance_window.closed", "notification.untemplated"})
+            "maintenance_window.closed", "alert.door_open.raised", "maintenance_window.button_limit_reached",
+            "threshold_change.requested", "threshold_change.approved", "threshold_change.rejected",
+            "threshold_change.superseded", "notification.untemplated"})
     String messageKey,
 
     @Schema(description = "Values filled into the template named by message_key; never null, possibly empty. "
@@ -70,7 +72,8 @@ public record NotificationResource(
     @Schema(description = "Kind of event that produced the notification", example = "TEMPERATURE_EXCURSION",
         allowableValues = {"MAINTENANCE_REMINDER", "TEMPERATURE_EXCURSION", "DEVICE_OFFLINE",
             "LOW_BATTERY", "SENSOR_FAILURE", "SERVICE_REQUEST_UPDATE", "MAINTENANCE_WINDOW",
-            "UNLINKED_MAINTENANCE_WINDOW"})
+            "UNLINKED_MAINTENANCE_WINDOW", "DOOR_OPEN", "MAINTENANCE_BUTTON_LIMIT",
+            "THRESHOLD_CHANGE_REQUEST"})
     String type,
 
     @Schema(description = "Urgency of the notification",

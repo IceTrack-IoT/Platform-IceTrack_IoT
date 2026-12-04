@@ -55,6 +55,18 @@ public record MessageTemplate(String key, Map<String, Object> params) {
   /** A hardware button press was rejected because the daily window allowance was used up. */
   public static final String MAINTENANCE_BUTTON_LIMIT_REACHED = "maintenance_window.button_limit_reached";
 
+  /** A technician proposed a threshold change on a unit. */
+  public static final String THRESHOLD_CHANGE_REQUESTED = "threshold_change.requested";
+
+  /** The owner approved a threshold change. */
+  public static final String THRESHOLD_CHANGE_APPROVED = "threshold_change.approved";
+
+  /** The owner rejected a threshold change. */
+  public static final String THRESHOLD_CHANGE_REJECTED = "threshold_change.rejected";
+
+  /** The owner changed the threshold directly while a threshold change was pending. */
+  public static final String THRESHOLD_CHANGE_SUPERSEDED = "threshold_change.superseded";
+
   /**
    * Key of a notification stored before templates were recorded. No client knows it, so the English
    * {@code message} is always shown for it.

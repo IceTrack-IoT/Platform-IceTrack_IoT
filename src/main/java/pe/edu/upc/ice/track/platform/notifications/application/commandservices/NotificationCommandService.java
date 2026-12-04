@@ -13,6 +13,8 @@ import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyM
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyServiceRequestCanceledCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyServiceRequestRejectedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyTechnicianAssignedCommand;
+import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyThresholdChangeRequestedCommand;
+import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyThresholdChangeResolvedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.valueobjects.BulkReadResult;
 
 import java.util.List;
@@ -78,6 +80,20 @@ public interface NotificationCommandService {
    * @return The created notification, or empty when no owner could be resolved for the unit
    */
   Optional<Notification> handle(NotifyMaintenanceButtonLimitReachedCommand command);
+
+  /**
+   *  Notifies the owner of a unit that a technician proposed changing its threshold.
+   * @param command The command describing the proposal
+   * @return The created notification, or empty when no owner could be resolved for the unit
+   */
+  Optional<Notification> handle(NotifyThresholdChangeRequestedCommand command);
+
+  /**
+   *  Notifies a technician that its threshold change proposal was resolved by the owner.
+   * @param command The command describing the resolution
+   * @return The created notification
+   */
+  Notification handle(NotifyThresholdChangeResolvedCommand command);
 
   /**
    *  Marks a notification as read and updates its state in the system.

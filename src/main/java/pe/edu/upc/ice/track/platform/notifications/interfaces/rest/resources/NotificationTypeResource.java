@@ -21,7 +21,8 @@ public enum NotificationTypeResource {
   MAINTENANCE_WINDOW,
   UNLINKED_MAINTENANCE_WINDOW,
   DOOR_OPEN,
-  MAINTENANCE_BUTTON_LIMIT;
+  MAINTENANCE_BUTTON_LIMIT,
+  THRESHOLD_CHANGE_REQUEST;
 
   /**
    * Translates this REST constant into its domain counterpart.

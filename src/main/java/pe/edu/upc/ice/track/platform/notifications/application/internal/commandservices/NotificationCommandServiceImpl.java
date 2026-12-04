@@ -21,6 +21,8 @@ import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyM
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyServiceRequestCanceledCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyServiceRequestRejectedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyTechnicianAssignedCommand;
+import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyThresholdChangeRequestedCommand;
+import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyThresholdChangeResolvedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.events.NotificationCreatedEvent;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.valueobjects.BulkReadResult;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.valueobjects.MessageTemplate;
@@ -349,6 +351,69 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
         messageComposer.compose("notification.maintenance-button-limit-reached",
             command.equipmentId(), command.occurredAt()),
         template));
+  }
+
+  /** Tells the owner of the unit which technician proposes a new threshold, which one and why. */
+  @Override
+  public Optional<Notification> handle(NotifyThresholdChangeRequestedCommand command) {
+    var owner = externalAssetManagementService.fetchEquipmentOwnerId(command.equipmentId());
+    if (owner.isEmpty()) {
+      log.warn("Unable to notify threshold change request {}: no owner found for equipment {} or its site.",
+          command.thresholdChangeRequestId(), command.equipmentId());
+      return Optional.empty();
+    }
+    var equipmentName = equipmentNameOf(command.equipmentId());
+    var technicianName = externalProfilesService.fetchTechnicianFullName(command.technicianProfileId()).orElse(null);
+    return Optional.of(deliver(owner.get(), command.equipmentId(), null,
+        NotificationType.THRESHOLD_CHANGE_REQUEST, NotificationSeverity.INFO,
+        messageComposer.compose("notification.threshold-change-requested",
+            technicianName == null ? "A technician" : technicianName,
+            unitLabel(command.equipmentId(), equipmentName),
+            command.minCelsius(), command.maxCelsius(), command.reason()),
+        MessageTemplate.of(MessageTemplate.THRESHOLD_CHANGE_REQUESTED)
+            .with("threshold_change_request_id", command.thresholdChangeRequestId())
+            .with("equipment_name", equipmentName)
+            .with("technician_name", technicianName)
+            .with("min_celsius", command.minCelsius())
+            .with("max_celsius", command.maxCelsius())
+            .with("reason", command.reason())
+            .build()));
+  }
+
+  /** Tells the technician how its proposal was resolved, with the owner's reason when it was rejected. */
+  @Override
+  public Notification handle(NotifyThresholdChangeResolvedCommand command) {
+    var equipmentName = equipmentNameOf(command.equipmentId());
+    var unit = unitLabel(command.equipmentId(), equipmentName);
+    var message = switch (command.outcome()) {
+      case APPROVED -> messageComposer.compose(
+          "notification.threshold-change-approved", unit, command.minCelsius(), command.maxCelsius());
+      case REJECTED -> messageComposer.compose(
+          "notification.threshold-change-rejected", unit, command.rejectionReason());
+      case SUPERSEDED -> messageComposer.compose("notification.threshold-change-superseded", unit);
+    };
+    var templateKey = switch (command.outcome()) {
+      case APPROVED -> MessageTemplate.THRESHOLD_CHANGE_APPROVED;
+      case REJECTED -> MessageTemplate.THRESHOLD_CHANGE_REJECTED;
+      case SUPERSEDED -> MessageTemplate.THRESHOLD_CHANGE_SUPERSEDED;
+    };
+    return deliver(command.technicianProfileId(), command.equipmentId(), null,
+        NotificationType.THRESHOLD_CHANGE_REQUEST,
+        command.outcome() == NotifyThresholdChangeResolvedCommand.Outcome.REJECTED
+            ? NotificationSeverity.WARNING
+            : NotificationSeverity.INFO,
+        message,
+        MessageTemplate.of(templateKey)
+            .with("threshold_change_request_id", command.thresholdChangeRequestId())
+            .with("equipment_name", equipmentName)
+            .with("min_celsius", command.minCelsius())
+            .with("max_celsius", command.maxCelsius())
+            .with("reason", command.rejectionReason())
+            .build());
+  }
+
+  private static String unitLabel(Long equipmentId, String equipmentName) {
+    return equipmentName == null ? "equipment " + equipmentId : equipmentName;
   }
 
   /**
