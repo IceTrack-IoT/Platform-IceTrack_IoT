@@ -197,6 +197,20 @@ class ThresholdChangeRequestFlowTest {
   }
 
   @Test
+  @DisplayName("both reasons are measured once trimmed, so surrounding spaces never push them over 500")
+  void reasonsAreMeasuredTrimmed() {
+    var proposed = propose(technician, 2.0, 6.0, "  " + "x".repeat(500) + "  ");
+    assertThat(proposed.status()).as("propose: %s", proposed.body()).isEqualTo(201);
+    assertThat(proposed.body().path("reason").asString()).isEqualTo("x".repeat(500));
+
+    var rejected = decide(owner, id(proposed), "reject", "{\"reason\": \" %s \"}".formatted("y".repeat(500)));
+    assertThat(rejected.status()).as("reject: %s", rejected.body()).isEqualTo(200);
+    assertThat(rejected.body().path("rejection_reason").asString()).isEqualTo("y".repeat(500));
+    assertThat(decide(owner, id(propose(technician, 2.0, 7.0, REASON)), "reject",
+        "{\"reason\": \"%s\"}".formatted("y".repeat(501))).code()).isEqualTo("VALIDATION_ERROR");
+  }
+
+  @Test
   @DisplayName("propose -> 404 for a technician with no order, or one it has not accepted yet")
   void technicianWithoutAnAcceptedOrder() {
     var stranger = technician();
@@ -327,7 +341,8 @@ class ThresholdChangeRequestFlowTest {
     var signedUp = call(null, HttpMethod.POST, "/api/v1/authentication/sign-up/" + role, """
         {"username": "%s", "password": "%s", "email": "%s@example.com", "full_name": "Jane Doe",
          "phone": "+51 987654321", "street": "Av. Primavera", "number": "123", "city": "Lima",
-         "postal_code": "15023", "country": "Peru", %s}""".formatted(username, PASSWORD, username, roleFields));
+         "postal_code": "15023", "country": "Peru", "accepted_legal_version": "2026-12-04",
+         %s}""".formatted(username, PASSWORD, username, roleFields));
     assertThat(signedUp.status()).as("sign-up: %s", signedUp.body()).isEqualTo(201);
     var signedIn = call(null, HttpMethod.POST, "/api/v1/authentication/sign-in/local",
         "{\"username\": \"%s\", \"password\": \"%s\", \"channel\": \"%s\"}".formatted(username, PASSWORD, channel));

@@ -5,13 +5,13 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 /**
  * Resource received to propose a new temperature band for a unit.
  *
- * <p>The {@code min < max} rule, and the rule that the band must differ from the one in force, are
- * enforced by the domain.</p>
+ * <p>The {@code min < max} rule, the rule that the band must differ from the one in force, and the
+ * length of the reason (10 to 500 characters once trimmed) are enforced by the domain, so the reason is
+ * counted the same way whether or not the client trims it.</p>
  */
 @Schema(
     name = "ProposeThresholdChangeRequest",
@@ -34,8 +34,7 @@ public record ProposeThresholdChangeResource(
     Double maxCelsius,
 
     @NotBlank(message = "{validation.not-blank}")
-    @Size(min = 10, max = 500, message = "{validation.size.range}")
-    @Schema(description = "Why the technician proposes the change",
+    @Schema(description = "Why the technician proposes the change; 10 to 500 characters once trimmed",
         example = "The manufacturer recommends a maximum of 6 °C", minLength = 10, maxLength = 500)
     String reason
 ) {
