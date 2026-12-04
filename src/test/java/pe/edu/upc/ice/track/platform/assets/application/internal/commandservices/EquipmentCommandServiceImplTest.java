@@ -18,6 +18,7 @@ import pe.edu.upc.ice.track.platform.assets.domain.model.valueobjects.EquipmentT
 import pe.edu.upc.ice.track.platform.assets.domain.model.valueobjects.StatusEquipment;
 import pe.edu.upc.ice.track.platform.assets.domain.repositories.EquipmentRepository;
 import pe.edu.upc.ice.track.platform.assets.domain.repositories.SiteRepository;
+import pe.edu.upc.ice.track.platform.assets.domain.repositories.ThresholdChangeRequestRepository;
 import pe.edu.upc.ice.track.platform.assets.test.fixtures.AssetsCommandFixtures;
 import pe.edu.upc.ice.track.platform.assets.test.fixtures.AssetsDomainFixtures;
 import pe.edu.upc.ice.track.platform.shared.test.util.ResultTestUtils;
@@ -40,6 +41,8 @@ class EquipmentCommandServiceImplTest {
   private SiteRepository siteRepository;
   @Mock
   private AssetsExternalOwnerService assetsExternalOwnerService;
+  @Mock
+  private ThresholdChangeRequestRepository thresholdChangeRequestRepository;
 
   @InjectMocks
   private EquipmentCommandServiceImpl service;

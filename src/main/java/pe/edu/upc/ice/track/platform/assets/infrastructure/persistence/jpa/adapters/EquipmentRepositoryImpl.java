@@ -19,7 +19,9 @@ import pe.edu.upc.ice.track.platform.assets.infrastructure.persistence.jpa.repos
 import pe.edu.upc.ice.track.platform.assets.infrastructure.persistence.jpa.specifications.EquipmentPersistenceSpecifications;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -79,6 +81,16 @@ public class EquipmentRepositoryImpl implements EquipmentRepository {
       return Optional.empty();
     }
     return equipmentPersistenceRepository.findById(equipmentId).map(this::toDomainWithSiteName);
+  }
+
+  // inherited javadoc
+  @Override
+  public Map<Long, String> findNamesByIds(Collection<Long> equipmentIds) {
+    if (equipmentIds == null || equipmentIds.isEmpty()) {
+      return Map.of();
+    }
+    return equipmentPersistenceRepository.findAllById(equipmentIds).stream()
+        .collect(Collectors.toUnmodifiableMap(EquipmentPersistenceEntity::getId, EquipmentPersistenceEntity::getName));
   }
 
   // inherited javadoc

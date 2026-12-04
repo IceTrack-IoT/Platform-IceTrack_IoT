@@ -5,7 +5,9 @@ import pe.edu.upc.ice.track.platform.assets.domain.model.valueobjects.EquipmentP
 import pe.edu.upc.ice.track.platform.assets.domain.model.valueobjects.EquipmentType;
 import pe.edu.upc.ice.track.platform.assets.domain.model.valueobjects.StatusEquipment;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -35,6 +37,14 @@ public interface EquipmentRepository {
    * @return the unit, or empty when no unit carries that identifier
    */
   Optional<Equipment> findById(Long equipmentId);
+
+  /**
+   * Find the names of a set of units, in one read.
+   *
+   * @param equipmentIds the unit identifiers; {@code null} or empty yields no name
+   * @return the names by unit identifier, without the units that do not exist
+   */
+  Map<Long, String> findNamesByIds(Collection<Long> equipmentIds);
 
   /**
    * Find every unit installed at a site.

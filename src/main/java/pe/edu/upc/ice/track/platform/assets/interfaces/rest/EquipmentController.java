@@ -367,7 +367,8 @@ public class EquipmentController {
           + "units. Both bounds must lie within 0 to 30 °C and the minimum must be strictly below "
           + "the maximum; otherwise the request is rejected with 400, the previous band stays "
           + "active and no domain event is emitted. An accepted band increments config_version, "
-          + "returned in the response, so the unit's edge gateway downloads it on its next poll.",
+          + "returned in the response, so the unit's edge gateway downloads it on its next poll. A "
+          + "PENDING threshold change request on the unit becomes SUPERSEDED when the band changes.",
       security = @SecurityRequirement(name = "bearerAuth"))
   @ApiResponses(value = {
       @ApiResponse(

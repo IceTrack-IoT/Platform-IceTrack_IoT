@@ -5,11 +5,13 @@ import pe.edu.upc.ice.track.platform.iam.interfaces.acl.IamContextFacade;
 import pe.edu.upc.ice.track.platform.profiles.interfaces.acl.ProfilesContextFacade;
 import pe.edu.upc.ice.track.platform.service.request.interfaces.acl.ServiceRequestContextFacade;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * Outbound service through which the {@code assets} bounded context decides whether a caller acting
- * as a technician may read a unit or a site.
+ * as a technician may read a unit or a site, or propose a change to a unit.
  *
  * <p>A technician does not own anything in this context, so ownership cannot scope what it reads.
  * What does is its work: a technician may read a unit, and the site it is installed at, only while
@@ -76,7 +78,35 @@ public class AssetsExternalServiceRequestService {
         .orElse(false);
   }
 
-  private Optional<Long> fetchTechnicianIdByUsername(String username) {
+  /**
+   * Finds the service request a technician is committed to on a unit: accepted or in progress, not
+   * merely assigned.
+   *
+   * @param technicianId identifier of the technician profile
+   * @param equipmentId  identifier of the unit
+   * @return the service request identifier, or empty when the technician has none
+   */
+  public Optional<Long> fetchOngoingServiceRequestId(Long technicianId, Long equipmentId) {
+    return serviceRequestContextFacade.findOngoingServiceRequestId(technicianId, equipmentId);
+  }
+
+  /**
+   * Fetches the full names of technician profiles.
+   *
+   * @param technicianIds identifiers of the technician profiles
+   * @return the names by profile identifier, without the profiles that do not exist
+   */
+  public Map<Long, String> fetchTechnicianFullNames(Collection<Long> technicianIds) {
+    return profilesContextFacade.fetchTechnicianFullNames(technicianIds);
+  }
+
+  /**
+   * Resolves the technician profile a username acts as.
+   *
+   * @param username username of the authenticated caller, may be {@code null} or blank
+   * @return the technician profile identifier, or empty when the caller holds none
+   */
+  public Optional<Long> fetchTechnicianIdByUsername(String username) {
     if (username == null || username.isBlank()) {
       return Optional.empty();
     }

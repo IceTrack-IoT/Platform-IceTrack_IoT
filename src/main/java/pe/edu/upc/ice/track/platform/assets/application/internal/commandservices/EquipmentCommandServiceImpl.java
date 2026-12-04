@@ -21,10 +21,12 @@ import pe.edu.upc.ice.track.platform.assets.domain.model.commands.UpdateEquipmen
 import pe.edu.upc.ice.track.platform.assets.domain.model.valueobjects.TemperatureThreshold;
 import pe.edu.upc.ice.track.platform.assets.domain.repositories.EquipmentRepository;
 import pe.edu.upc.ice.track.platform.assets.domain.repositories.SiteRepository;
+import pe.edu.upc.ice.track.platform.assets.domain.repositories.ThresholdChangeRequestRepository;
 import pe.edu.upc.ice.track.platform.shared.application.concurrency.VersionPrecondition;
 import pe.edu.upc.ice.track.platform.shared.application.result.ApplicationError;
 import pe.edu.upc.ice.track.platform.shared.application.result.Result;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -49,6 +51,9 @@ import java.util.Optional;
  * <p>The update, threshold and status commands may carry the version the caller edited
  * ({@code If-Match}); when the unit has moved past it the command is refused with
  * {@code CONCURRENT_MODIFICATION_CONFLICT} before anything changes.</p>
+ *
+ * <p>When the owner changes the threshold directly, the technician's proposal waiting for a decision on
+ * that unit, if any, is superseded in the same transaction.</p>
  */
 @Service
 @Slf4j
@@ -60,6 +65,7 @@ public class EquipmentCommandServiceImpl implements EquipmentCommandService {
   private final EquipmentRepository equipmentRepository;
   private final SiteRepository siteRepository;
   private final AssetsExternalOwnerService assetsExternalOwnerService;
+  private final ThresholdChangeRequestRepository thresholdChangeRequestRepository;
 
   /**
    * Constructor
@@ -67,14 +73,17 @@ public class EquipmentCommandServiceImpl implements EquipmentCommandService {
    * @param equipmentRepository  The {@link EquipmentRepository} instance
    * @param siteRepository       The {@link SiteRepository} instance
    * @param assetsExternalOwnerService The {@link AssetsExternalOwnerService} instance
+   * @param thresholdChangeRequestRepository The {@link ThresholdChangeRequestRepository} instance
    */
   public EquipmentCommandServiceImpl(
       EquipmentRepository equipmentRepository,
       SiteRepository siteRepository,
-      AssetsExternalOwnerService assetsExternalOwnerService) {
+      AssetsExternalOwnerService assetsExternalOwnerService,
+      ThresholdChangeRequestRepository thresholdChangeRequestRepository) {
     this.equipmentRepository = equipmentRepository;
     this.siteRepository = siteRepository;
     this.assetsExternalOwnerService = assetsExternalOwnerService;
+    this.thresholdChangeRequestRepository = thresholdChangeRequestRepository;
   }
 
   // inherited javadoc
@@ -150,6 +159,7 @@ public class EquipmentCommandServiceImpl implements EquipmentCommandService {
   public Result<Equipment, ApplicationError> handle(ChangeThresholdCommand command) {
     return reachableEquipment(command.equipmentId(), command.username(), command.expectedVersion()).flatMap(equipment -> {
       try {
+        var previousThreshold = equipment.getTemperatureThreshold();
         // The threshold value object rejects an inverted band by throwing, before the aggregate is
         // modified, so the domain event it registers is never raised for a rejected threshold.
         equipment.changeThreshold(new TemperatureThreshold(command.minCelsius(), command.maxCelsius()));
@@ -159,6 +169,9 @@ public class EquipmentCommandServiceImpl implements EquipmentCommandService {
         var configVersion = equipmentRepository.incrementConfigVersion(savedEquipment.getEquipmentId());
         log.info("Changed threshold of equipment {} to [{}, {}]C; edge configuration version {}",
             savedEquipment.getEquipmentId(), command.minCelsius(), command.maxCelsius(), configVersion.orElse(null));
+        if (!previousThreshold.equals(equipment.getTemperatureThreshold())) {
+          supersedePendingThresholdChange(savedEquipment.getEquipmentId());
+        }
         return Result.success(equipmentRepository.findById(savedEquipment.getEquipmentId()).orElse(savedEquipment));
       } catch (IllegalArgumentException e) {
         return Result.failure(ApplicationError.validationError(EQUIPMENT_RESOURCE, e.getMessage()));
@@ -317,6 +330,19 @@ public class EquipmentCommandServiceImpl implements EquipmentCommandService {
       } catch (Exception e) {
         return Result.failure(ApplicationError.unexpected("Equipment status update", e.getMessage()));
       }
+    });
+  }
+
+  /**
+   * Supersedes the proposal waiting for a decision on a unit whose threshold its owner just changed.
+   *
+   * @param equipmentId the unit identifier
+   */
+  private void supersedePendingThresholdChange(Long equipmentId) {
+    thresholdChangeRequestRepository.findPendingByEquipmentId(equipmentId).ifPresent(request -> {
+      request.supersede(Instant.now());
+      thresholdChangeRequestRepository.save(request);
+      log.info("Threshold change request {} on equipment {} is superseded", request.getId(), equipmentId);
     });
   }
 
