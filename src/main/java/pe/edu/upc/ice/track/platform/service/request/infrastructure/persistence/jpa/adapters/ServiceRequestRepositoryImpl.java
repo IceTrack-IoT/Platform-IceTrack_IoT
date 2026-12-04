@@ -174,6 +174,21 @@ public class ServiceRequestRepositoryImpl implements ServiceRequestRepository {
 
   // inherited javadoc
   @Override
+  public List<ServiceRequest> findByEquipmentIdAndTechnicianIdAndStatusIn(
+      EquipmentId equipmentId, TechnicianProfileId technicianId, Set<ServiceStatus> statuses) {
+    if (equipmentId == null || technicianId == null || statuses == null || statuses.isEmpty()) {
+      return List.of();
+    }
+    return serviceRequestPersistenceRepository
+        .findByEquipmentIdAndTechnicianIdAndStatusInOrderByIdDesc(
+            equipmentId.equipmentId(), technicianId.technicianProfileId(), statuses)
+        .stream()
+        .map(ServiceRequestPersistenceAssembler::toDomainFromPersistence)
+        .toList();
+  }
+
+  // inherited javadoc
+  @Override
   public boolean existsBySiteIdAndTechnicianIdAndStatusIn(
       Long siteId, TechnicianProfileId technicianId, Set<ServiceStatus> statuses) {
     if (siteId == null || technicianId == null || statuses == null || statuses.isEmpty()) {

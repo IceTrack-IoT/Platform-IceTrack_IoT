@@ -64,6 +64,17 @@ public interface ServiceRequestPersistenceRepository
       Long equipmentId, Long technicianId, Collection<ServiceStatus> statuses);
 
   /**
+   * Finds the requests on a unit assigned to a technician in one of the given statuses, newest first.
+   *
+   * @param equipmentId  the unit
+   * @param technicianId the technician
+   * @param statuses     the statuses that count
+   * @return the matching rows
+   */
+  List<ServiceRequestPersistenceEntity> findByEquipmentIdAndTechnicianIdAndStatusInOrderByIdDesc(
+      Long equipmentId, Long technicianId, Collection<ServiceStatus> statuses);
+
+  /**
    * Tells whether a technician is assigned to a request raised for a site in one of the given
    * statuses.
    *

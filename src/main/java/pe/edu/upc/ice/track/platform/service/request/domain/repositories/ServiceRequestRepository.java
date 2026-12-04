@@ -121,6 +121,17 @@ public interface ServiceRequestRepository {
       EquipmentId equipmentId, TechnicianProfileId technicianId, Set<ServiceStatus> statuses);
 
   /**
+   * Find the requests on a unit assigned to a technician in one of the given statuses, newest first.
+   *
+   * @param equipmentId  the unit
+   * @param technicianId the technician
+   * @param statuses     the statuses that count; required and not empty
+   * @return the matching requests, empty when none matches
+   */
+  List<ServiceRequest> findByEquipmentIdAndTechnicianIdAndStatusIn(
+      EquipmentId equipmentId, TechnicianProfileId technicianId, Set<ServiceStatus> statuses);
+
+  /**
    * Check whether a technician is assigned to some request raised for a site in one of the given
    * statuses.
    *

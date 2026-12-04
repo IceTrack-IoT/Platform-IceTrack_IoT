@@ -153,6 +153,23 @@ class ServiceRequestContextFacadeTest {
     }
 
     @Test
+    @DisplayName("findOngoingServiceRequestId -> the request in progress, else the accepted one; invalid ids -> empty (AAA)")
+    void ongoing() {
+      // Arrange
+      var ongoing = EnumSet.of(ServiceStatus.ACCEPTED, ServiceStatus.IN_PROGRESS);
+      doReturn(List.of(accepted()), List.of(accepted(), inProgress()), List.of()).when(requests)
+          .findByEquipmentIdAndTechnicianIdAndStatusIn(
+              new EquipmentId(EQUIPMENT_ID), new TechnicianProfileId(TECHNICIAN_ID), ongoing);
+
+      // Act & Assert
+      assertThat(facade.findOngoingServiceRequestId(TECHNICIAN_ID, EQUIPMENT_ID)).contains(REQUEST_ID);
+      assertThat(facade.findOngoingServiceRequestId(TECHNICIAN_ID, EQUIPMENT_ID)).contains(REQUEST_ID);
+      assertThat(facade.findOngoingServiceRequestId(TECHNICIAN_ID, EQUIPMENT_ID)).isEmpty();
+      assertThat(facade.findOngoingServiceRequestId(null, EQUIPMENT_ID)).isEmpty();
+      assertThat(facade.findOngoingServiceRequestId(TECHNICIAN_ID, 0L)).isEmpty();
+    }
+
+    @Test
     @DisplayName("hasActiveAssignmentAtSite -> repository answer over active statuses; invalid ids -> false (AAA)")
     void atSite() {
       // Arrange

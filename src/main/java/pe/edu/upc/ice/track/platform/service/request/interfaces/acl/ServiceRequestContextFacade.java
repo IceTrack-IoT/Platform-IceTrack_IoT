@@ -49,6 +49,10 @@ public class ServiceRequestContextFacade {
   private static final Set<ServiceStatus> ACTIVE_ASSIGNMENT_STATUSES =
       EnumSet.of(ServiceStatus.PENDING, ServiceStatus.ACCEPTED, ServiceStatus.IN_PROGRESS);
 
+  /** Statuses in which a technician is committed to a request, having accepted it. */
+  private static final Set<ServiceStatus> ONGOING_STATUSES =
+      EnumSet.of(ServiceStatus.ACCEPTED, ServiceStatus.IN_PROGRESS);
+
   private final ServiceRequestRepository serviceRequestRepository;
   private final ReviewRepository reviewRepository;
   private final EdgeGrantRepository edgeGrantRepository;
@@ -161,6 +165,32 @@ public class ServiceRequestContextFacade {
     }
     return serviceRequestRepository.existsByEquipmentIdAndTechnicianIdAndStatusIn(
         new EquipmentId(equipmentId), new TechnicianProfileId(technicianProfileId), ACTIVE_ASSIGNMENT_STATUSES);
+  }
+
+  /**
+   * Finds the request a technician is committed to on a unit: {@code ACCEPTED} or {@code IN_PROGRESS}.
+   *
+   * <p>Narrower than {@link #hasActiveAssignmentOnEquipment}: a request the technician was assigned but
+   * has not accepted does not count. Assets uses it to decide whether a technician may propose a
+   * threshold change, and to record the request the proposal was made under.</p>
+   *
+   * @param technicianProfileId identifier of the technician profile
+   * @param equipmentId         identifier of the unit
+   * @return the request in progress, else the newest accepted one; empty when there is none, or for a
+   *         missing or non-positive identifier
+   */
+  @Transactional(readOnly = true)
+  public Optional<Long> findOngoingServiceRequestId(Long technicianProfileId, Long equipmentId) {
+    if (!isValidIdentifier(technicianProfileId) || !isValidIdentifier(equipmentId)) {
+      return Optional.empty();
+    }
+    var ongoing = serviceRequestRepository.findByEquipmentIdAndTechnicianIdAndStatusIn(
+        new EquipmentId(equipmentId), new TechnicianProfileId(technicianProfileId), ONGOING_STATUSES);
+    return ongoing.stream()
+        .filter(request -> request.getStatus() == ServiceStatus.IN_PROGRESS)
+        .findFirst()
+        .or(() -> ongoing.stream().findFirst())
+        .map(request -> request.getId().serviceRequestId());
   }
 
   /**
