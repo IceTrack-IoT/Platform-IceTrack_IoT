@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.aggregates.ServiceRequest;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.EquipmentId;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.OwnerId;
+import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestEngagement;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestFilter;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestId;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestPage;
@@ -207,6 +208,34 @@ public class ServiceRequestRepositoryImpl implements ServiceRequestRepository {
     }
     return serviceRequestPersistenceRepository.existsByOwnerIdAndTechnicianIdAndStatusIn(
         ownerId.ownerId(), technicianId.technicianProfileId(), statuses);
+  }
+
+  // inherited javadoc
+  @Override
+  public List<ServiceRequestEngagement> findEngagementsByTechnicianIdAndStatusIn(
+      TechnicianProfileId technicianId, Set<ServiceStatus> statuses) {
+    if (technicianId == null || statuses == null || statuses.isEmpty()) {
+      return List.of();
+    }
+    return serviceRequestPersistenceRepository
+        .findByTechnicianIdAndStatusIn(technicianId.technicianProfileId(), statuses)
+        .stream()
+        .map(row -> new ServiceRequestEngagement(
+            new OwnerId(row.getOwnerId()), row.getSiteId(), row.getStatus(), row.getRequestedAt()))
+        .toList();
+  }
+
+  // inherited javadoc
+  @Override
+  public List<TechnicianProfileId> findTechnicianIdsByOwnerIdAndStatus(OwnerId ownerId, ServiceStatus status) {
+    if (ownerId == null || status == null) {
+      return List.of();
+    }
+    return serviceRequestPersistenceRepository
+        .findDistinctTechnicianIdsByOwnerIdAndStatus(ownerId.ownerId(), status)
+        .stream()
+        .map(TechnicianProfileId::new)
+        .toList();
   }
 
   // inherited javadoc

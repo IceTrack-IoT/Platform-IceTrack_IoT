@@ -136,6 +136,62 @@ class ServiceRequestContextFacadeTest {
   }
 
   @Nested
+  class WorkedTogether {
+
+    private static final EnumSet<ServiceStatus> WORKED = EnumSet.of(
+        ServiceStatus.PENDING, ServiceStatus.ACCEPTED, ServiceStatus.IN_PROGRESS, ServiceStatus.COMPLETED);
+
+    @Test
+    @DisplayName("hasWorkedTogether -> an assigned or completed request counts; invalid ids -> false (AAA)")
+    void workedTogether() {
+      // Arrange
+      doReturn(true).when(requests).existsByOwnerIdAndTechnicianIdAndStatusIn(
+          new OwnerId(OWNER_ID), new TechnicianProfileId(TECHNICIAN_ID), WORKED);
+
+      // Act & Assert
+      assertThat(facade.hasWorkedTogether(OWNER_ID, TECHNICIAN_ID)).isTrue();
+      assertThat(facade.hasWorkedTogether(OWNER_ID, OTHER_TECHNICIAN_ID)).isFalse();
+      assertThat(facade.hasWorkedTogether(null, TECHNICIAN_ID)).isFalse();
+      assertThat(facade.hasWorkedTogether(OWNER_ID, 0L)).isFalse();
+    }
+
+    @Test
+    @DisplayName("fetchOwnerEngagementsOfTechnician -> one summary per owner, most recent first, distinct sites (AAA)")
+    void engagements() {
+      // Arrange
+      var earlier = Instant.parse("2026-11-01T10:00:00Z");
+      var later = Instant.parse("2026-12-01T10:00:00Z");
+      doReturn(List.of(
+          new ServiceRequestEngagement(new OwnerId(21L), 31L, ServiceStatus.COMPLETED, earlier),
+          new ServiceRequestEngagement(new OwnerId(21L), 31L, ServiceStatus.COMPLETED, earlier.plusSeconds(60)),
+          new ServiceRequestEngagement(new OwnerId(22L), 32L, ServiceStatus.ACCEPTED, later),
+          new ServiceRequestEngagement(new OwnerId(22L), 33L, ServiceStatus.COMPLETED, earlier)))
+          .when(requests).findEngagementsByTechnicianIdAndStatusIn(new TechnicianProfileId(TECHNICIAN_ID), WORKED);
+
+      // Act
+      var result = facade.fetchOwnerEngagementsOfTechnician(TECHNICIAN_ID);
+
+      // Assert
+      assertThat(result).containsExactly(
+          new OwnerEngagement(22L, 2, later, true, List.of(32L, 33L)),
+          new OwnerEngagement(21L, 2, earlier.plusSeconds(60), false, List.of(31L)));
+      assertThat(facade.fetchOwnerEngagementsOfTechnician(0L)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("fetchTechnicianIdsThatCompletedForOwner -> plain ids of the technicians with a completed request (AAA)")
+    void completedFor() {
+      // Arrange
+      doReturn(List.of(new TechnicianProfileId(TECHNICIAN_ID))).when(requests)
+          .findTechnicianIdsByOwnerIdAndStatus(new OwnerId(OWNER_ID), ServiceStatus.COMPLETED);
+
+      // Act & Assert
+      assertThat(facade.fetchTechnicianIdsThatCompletedForOwner(OWNER_ID)).containsExactly(TECHNICIAN_ID);
+      assertThat(facade.fetchTechnicianIdsThatCompletedForOwner(null)).isEmpty();
+    }
+  }
+
+  @Nested
   class Assignments {
 
     @Test

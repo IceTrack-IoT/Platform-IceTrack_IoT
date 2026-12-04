@@ -3,6 +3,7 @@ package pe.edu.upc.ice.track.platform.service.request.domain.repositories;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.aggregates.ServiceRequest;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.EquipmentId;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.OwnerId;
+import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestEngagement;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestFilter;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestId;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestPage;
@@ -153,6 +154,26 @@ public interface ServiceRequestRepository {
    */
   boolean existsByOwnerIdAndTechnicianIdAndStatusIn(
       OwnerId ownerId, TechnicianProfileId technicianId, Set<ServiceStatus> statuses);
+
+  /**
+   * Find the requests assigned to a technician in one of the given statuses, reduced to their owner,
+   * site, status and request instant.
+   *
+   * @param technicianId the technician
+   * @param statuses     the statuses that count; required and not empty
+   * @return the matching requests, in no particular order
+   */
+  List<ServiceRequestEngagement> findEngagementsByTechnicianIdAndStatusIn(
+      TechnicianProfileId technicianId, Set<ServiceStatus> statuses);
+
+  /**
+   * Find the technicians assigned to a request of an owner in a status.
+   *
+   * @param ownerId the owner who created the requests
+   * @param status  the status to match
+   * @return the distinct technician identifiers, in no particular order
+   */
+  List<TechnicianProfileId> findTechnicianIdsByOwnerIdAndStatus(OwnerId ownerId, ServiceStatus status);
 
   /**
    * Check whether an intervention client identifier is already used by some request.

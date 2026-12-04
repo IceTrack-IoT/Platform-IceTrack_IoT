@@ -3,11 +3,14 @@ package pe.edu.upc.ice.track.platform.service.request.infrastructure.persistence
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceStatus;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceType;
 import pe.edu.upc.ice.track.platform.service.request.infrastructure.persistence.jpa.entities.ServiceRequestPersistenceEntity;
 import pe.edu.upc.ice.track.platform.service.request.infrastructure.persistence.jpa.projections.EquipmentIdProjection;
+import pe.edu.upc.ice.track.platform.service.request.infrastructure.persistence.jpa.projections.ServiceRequestEngagementProjection;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -96,6 +99,30 @@ public interface ServiceRequestPersistenceRepository
    */
   boolean existsByOwnerIdAndTechnicianIdAndStatusIn(
       Long ownerId, Long technicianId, Collection<ServiceStatus> statuses);
+
+  /**
+   * Projects the requests assigned to a technician in one of the given statuses onto their owner,
+   * site, status and request instant. The closed {@link ServiceRequestEngagementProjection} limits the
+   * selection to those columns, so no history nor intervention is loaded.
+   *
+   * @param technicianId the technician
+   * @param statuses     the statuses that count
+   * @return the matching rows
+   */
+  List<ServiceRequestEngagementProjection> findByTechnicianIdAndStatusIn(
+      Long technicianId, Collection<ServiceStatus> statuses);
+
+  /**
+   * Lists the distinct technicians assigned to a request of an owner in a status.
+   *
+   * @param ownerId the owner
+   * @param status  the status to match
+   * @return the technician identifiers
+   */
+  @Query("select distinct r.technicianId from ServiceRequestPersistenceEntity r "
+      + "where r.ownerId = :ownerId and r.status = :status and r.technicianId is not null")
+  List<Long> findDistinctTechnicianIdsByOwnerIdAndStatus(
+      @Param("ownerId") Long ownerId, @Param("status") ServiceStatus status);
 
   /**
    * Projects the distinct units of a site that have a request of a type, in a status, completed

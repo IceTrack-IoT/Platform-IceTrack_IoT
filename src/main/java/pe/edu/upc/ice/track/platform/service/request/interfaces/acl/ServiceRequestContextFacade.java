@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.EquipmentId;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.OwnerId;
+import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestEngagement;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestId;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceStatus;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceType;
@@ -14,10 +15,12 @@ import pe.edu.upc.ice.track.platform.service.request.domain.repositories.Service
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * ACL facade that exposes Service Request and Feedback Management capabilities to other bounded
@@ -52,6 +55,13 @@ public class ServiceRequestContextFacade {
   /** Statuses in which a technician is committed to a request, having accepted it. */
   private static final Set<ServiceStatus> ONGOING_STATUSES =
       EnumSet.of(ServiceStatus.ACCEPTED, ServiceStatus.IN_PROGRESS);
+
+  /**
+   * Statuses in which a request makes its technician and its owner have worked together: still
+   * assigned, or completed. A rejected or canceled request does not count.
+   */
+  private static final Set<ServiceStatus> WORKED_TOGETHER_STATUSES =
+      EnumSet.of(ServiceStatus.PENDING, ServiceStatus.ACCEPTED, ServiceStatus.IN_PROGRESS, ServiceStatus.COMPLETED);
 
   private final ServiceRequestRepository serviceRequestRepository;
   private final ReviewRepository reviewRepository;
@@ -231,6 +241,77 @@ public class ServiceRequestContextFacade {
   }
 
   /**
+   * Tells whether an owner and a technician work or have worked together: a request of the owner is
+   * actively assigned to the technician, or the technician completed one.
+   *
+   * <p>Profiles uses this to let a technician keep the contact details of an owner it served after
+   * the order is over. A rejected or canceled request does not count.</p>
+   *
+   * @param ownerProfileId      identifier of the owner profile
+   * @param technicianProfileId identifier of the technician profile
+   * @return {@code true} when such a request exists; {@code false} for any missing or non-positive
+   *         identifier
+   */
+  @Transactional(readOnly = true)
+  public boolean hasWorkedTogether(Long ownerProfileId, Long technicianProfileId) {
+    if (!isValidIdentifier(ownerProfileId) || !isValidIdentifier(technicianProfileId)) {
+      return false;
+    }
+    return serviceRequestRepository.existsByOwnerIdAndTechnicianIdAndStatusIn(
+        new OwnerId(ownerProfileId), new TechnicianProfileId(technicianProfileId), WORKED_TOGETHER_STATUSES);
+  }
+
+  /**
+   * Summarizes, owner by owner, the work a technician did or is doing.
+   *
+   * <p>Profiles uses it for the owner directory a technician searches: the owners it worked with come
+   * first, with how many requests, the latest one and the sites they were raised for. Only requests
+   * actively assigned to the technician or completed by it count.</p>
+   *
+   * @param technicianProfileId identifier of the technician profile
+   * @return one summary per owner, the most recently engaged first; empty for a missing or
+   *         non-positive identifier or a technician that never worked for anyone
+   */
+  @Transactional(readOnly = true)
+  public List<OwnerEngagement> fetchOwnerEngagementsOfTechnician(Long technicianProfileId) {
+    if (!isValidIdentifier(technicianProfileId)) {
+      return List.of();
+    }
+    var byOwner = serviceRequestRepository
+        .findEngagementsByTechnicianIdAndStatusIn(
+            new TechnicianProfileId(technicianProfileId), WORKED_TOGETHER_STATUSES)
+        .stream()
+        .collect(Collectors.groupingBy(engagement -> engagement.ownerId().ownerId()));
+    return byOwner.entrySet().stream()
+        .map(entry -> toOwnerEngagement(entry.getKey(), entry.getValue()))
+        .sorted(Comparator.comparing(OwnerEngagement::lastServiceRequestAt).reversed()
+            .thenComparing(OwnerEngagement::ownerProfileId))
+        .toList();
+  }
+
+  /**
+   * Lists the technicians that completed at least one request of an owner.
+   *
+   * <p>Profiles uses it to let an owner narrow the technician directory to those who already served
+   * it.</p>
+   *
+   * @param ownerProfileId identifier of the owner profile
+   * @return the technician profile identifiers, in no particular order; empty for a missing or
+   *         non-positive identifier
+   */
+  @Transactional(readOnly = true)
+  public List<Long> fetchTechnicianIdsThatCompletedForOwner(Long ownerProfileId) {
+    if (!isValidIdentifier(ownerProfileId)) {
+      return List.of();
+    }
+    return serviceRequestRepository
+        .findTechnicianIdsByOwnerIdAndStatus(new OwnerId(ownerProfileId), ServiceStatus.COMPLETED)
+        .stream()
+        .map(TechnicianProfileId::technicianProfileId)
+        .toList();
+  }
+
+  /**
    * Finds the request that was in progress on a unit at an instant.
    *
    * <p>Monitoring and Alerting uses it to attribute a maintenance window started with the gateway's
@@ -330,6 +411,15 @@ public class ServiceRequestContextFacade {
               review.getComment(),
               review.getCreatedAt()));
     });
+  }
+
+  private static OwnerEngagement toOwnerEngagement(Long ownerProfileId, List<ServiceRequestEngagement> engagements) {
+    return new OwnerEngagement(
+        ownerProfileId,
+        engagements.size(),
+        engagements.stream().map(ServiceRequestEngagement::requestedAt).max(Comparator.naturalOrder()).orElseThrow(),
+        engagements.stream().anyMatch(engagement -> engagement.status().isActive()),
+        engagements.stream().map(ServiceRequestEngagement::siteId).distinct().toList());
   }
 
   private static boolean isValidIdentifier(Long identifier) {
