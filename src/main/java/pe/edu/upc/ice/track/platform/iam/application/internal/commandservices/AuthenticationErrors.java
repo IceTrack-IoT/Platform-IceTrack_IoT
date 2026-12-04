@@ -1,6 +1,7 @@
 package pe.edu.upc.ice.track.platform.iam.application.internal.commandservices;
 
 import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.ClientChannel;
+import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.LegalDocuments;
 import pe.edu.upc.ice.track.platform.shared.application.result.ApplicationError;
 
 import java.util.Locale;
@@ -62,6 +63,21 @@ final class AuthenticationErrors {
         "Account link required",
         "An account registered with a password already uses this email; confirm its password through "
             + "POST /api/v1/authentication/google/link to link your Google account");
+  }
+
+  /**
+   * Builds the failure telling the caller that the legal documents it accepted are not the ones in
+   * force, so the user must read and accept the current ones.
+   *
+   * <p>The code ends with {@code _CONFLICT} so it is rendered as a 409.</p>
+   *
+   * @return the outdated legal documents failure
+   */
+  static ApplicationError legalDocumentsVersionOutdated() {
+    return new ApplicationError(
+        "LEGAL_DOCUMENTS_VERSION_CONFLICT",
+        "Legal documents version conflict",
+        "The accepted legal documents are not the current version, " + LegalDocuments.CURRENT_VERSION);
   }
 
   /**

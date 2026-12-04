@@ -15,7 +15,7 @@ import jakarta.validation.constraints.NotNull;
 @Schema(
     name = "SignUpOwnerRequest",
     description = "Owner sign-up request with credentials and onboarding form",
-    example = "{\"username\": \"john.doe\", \"password\": \"SecurePass123!\", \"email\": \"john.doe@example.com\", \"full_name\": \"John Doe\", \"phone\": \"+51 987654321\", \"street\": \"Av. Primavera\", \"number\": \"123\", \"city\": \"Lima\", \"postal_code\": \"15023\", \"country\": \"Peru\", \"ruc\": 20123456789}"
+    example = "{\"username\": \"john.doe\", \"password\": \"SecurePass123!\", \"email\": \"john.doe@example.com\", \"full_name\": \"John Doe\", \"phone\": \"+51 987654321\", \"street\": \"Av. Primavera\", \"number\": \"123\", \"city\": \"Lima\", \"postal_code\": \"15023\", \"country\": \"Peru\", \"ruc\": 20123456789, \"accepted_legal_version\": \"2026-12-04\"}"
 )
 public record SignUpOwnerResource(
     @NotBlank(message = "{validation.not-blank}")
@@ -64,6 +64,11 @@ public record SignUpOwnerResource(
 
     @NotNull(message = "{validation.not-null}")
     @Schema(description = "11 digit taxpayer registration number (RUC)", example = "20123456789")
-    Long ruc
+    Long ruc,
+
+    @NotBlank(message = "{validation.not-blank}")
+    @Schema(description = "Version of the legal documents (privacy policy, terms of service, data processing "
+        + "agreement and compliance center) the user accepted; must be the one in force", example = "2026-12-04")
+    String acceptedLegalVersion
 ) {
 }

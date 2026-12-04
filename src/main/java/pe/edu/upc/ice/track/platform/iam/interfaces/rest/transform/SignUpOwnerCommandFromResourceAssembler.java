@@ -30,6 +30,7 @@ public class SignUpOwnerCommandFromResourceAssembler {
         resource.email(),
         resource.fullName(),
         contactDetails,
-        resource.ruc());
+        resource.ruc(),
+        resource.acceptedLegalVersion());
   }
 }

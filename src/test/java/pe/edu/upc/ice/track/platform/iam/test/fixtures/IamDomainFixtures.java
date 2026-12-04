@@ -21,6 +21,7 @@ public final class IamDomainFixtures {
   public static final Long ROLE_ID = 1L;
   public static final Long PROFILE_ID = 500L;
   public static final Long RUC = 20123456789L;
+  public static final String LEGAL_VERSION = LegalDocuments.CURRENT_VERSION;
 
   public static final String USERNAME = "jperez";
   public static final String OTHER_USERNAME = "mgarcia";

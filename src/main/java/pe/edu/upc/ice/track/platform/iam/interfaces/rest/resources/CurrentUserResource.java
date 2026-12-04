@@ -10,7 +10,7 @@ import java.util.List;
 @Schema(
     name = "CurrentUserResponse",
     description = "Identity of the authenticated user",
-    example = "{\"id\": 1, \"username\": \"john.doe\", \"email\": \"john.doe@example.com\", \"role\": \"OWNER_ROLE\", \"provider\": \"LOCAL\"}"
+    example = "{\"id\": 1, \"username\": \"john.doe\", \"email\": \"john.doe@example.com\", \"role\": \"OWNER_ROLE\", \"provider\": \"LOCAL\", \"legal_consent_required\": false, \"current_legal_version\": \"2026-12-04\"}"
 )
 public record CurrentUserResource(
     @Schema(description = "User unique identifier", example = "1")
@@ -26,6 +26,13 @@ public record CurrentUserResource(
     String role,
 
     @Schema(description = "User identity provider", example = "LOCAL", allowableValues = {"LOCAL", "GOOGLE"})
-    String provider
+    String provider,
+
+    @Schema(description = "Whether the account still has to accept the legal documents in force; when true, "
+        + "the client asks for it and sends POST /api/v1/authentication/legal-consent", example = "false")
+    Boolean legalConsentRequired,
+
+    @Schema(description = "Version of the legal documents in force", example = "2026-12-04")
+    String currentLegalVersion
 ) {
 }

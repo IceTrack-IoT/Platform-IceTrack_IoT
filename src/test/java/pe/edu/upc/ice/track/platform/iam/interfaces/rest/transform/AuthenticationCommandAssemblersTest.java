@@ -126,7 +126,7 @@ class AuthenticationCommandAssemblersTest {
     // Arrange
     var d = contactDetails();
     var resource = new SignUpOwnerResource(USERNAME, PASSWORD, EMAIL, FULL_NAME, d.phone(), d.street(), d.number(),
-        d.city(), d.postalCode(), d.country(), RUC);
+        d.city(), d.postalCode(), d.country(), RUC, LEGAL_VERSION);
 
     // Act
     var command = SignUpOwnerCommandFromResourceAssembler.toCommandFromResource(resource);
@@ -145,7 +145,7 @@ class AuthenticationCommandAssemblersTest {
   void signUpOwnerInvalidContact() {
     // Arrange
     var resource = new SignUpOwnerResource(USERNAME, PASSWORD, EMAIL, FULL_NAME, " ", "Av. Lima", "1", "Lima",
-        "15001", "Peru", RUC);
+        "15001", "Peru", RUC, LEGAL_VERSION);
 
     // Act & Assert
     assertThrows(IllegalArgumentException.class,
@@ -158,7 +158,7 @@ class AuthenticationCommandAssemblersTest {
     // Arrange
     var d = contactDetails();
     var resource = new SignUpTechnicianResource(USERNAME, PASSWORD, EMAIL, FULL_NAME, d.phone(), d.street(),
-        d.number(), d.city(), d.postalCode(), d.country(), SPECIALITY, CERTIFICATION_NUMBER);
+        d.number(), d.city(), d.postalCode(), d.country(), SPECIALITY, CERTIFICATION_NUMBER, LEGAL_VERSION);
 
     // Act
     var command = SignUpTechnicianCommandFromResourceAssembler.toCommandFromResource(resource);
@@ -178,7 +178,7 @@ class AuthenticationCommandAssemblersTest {
     // Arrange
     var d = contactDetails();
     var resource = new CompleteGoogleOwnerRegistrationResource(GOOGLE_ID_TOKEN, USERNAME, d.phone(), d.street(),
-        d.number(), d.city(), d.postalCode(), d.country(), RUC);
+        d.number(), d.city(), d.postalCode(), d.country(), RUC, LEGAL_VERSION);
 
     // Act
     var command = CompleteGoogleOwnerRegistrationCommandFromResourceAssembler.toCommandFromResource(resource);
@@ -196,7 +196,7 @@ class AuthenticationCommandAssemblersTest {
     // Arrange
     var d = contactDetails();
     var resource = new CompleteGoogleTechnicianRegistrationResource(GOOGLE_ID_TOKEN, USERNAME, d.phone(),
-        d.street(), d.number(), d.city(), d.postalCode(), d.country(), SPECIALITY, CERTIFICATION_NUMBER);
+        d.street(), d.number(), d.city(), d.postalCode(), d.country(), SPECIALITY, CERTIFICATION_NUMBER, LEGAL_VERSION);
 
     // Act
     var command = CompleteGoogleTechnicianRegistrationCommandFromResourceAssembler.toCommandFromResource(resource);

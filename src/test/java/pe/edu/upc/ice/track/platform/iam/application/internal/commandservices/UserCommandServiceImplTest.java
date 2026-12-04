@@ -16,9 +16,11 @@ import pe.edu.upc.ice.track.platform.iam.application.internal.outboundservices.t
 import pe.edu.upc.ice.track.platform.iam.domain.exceptions.RefreshTokenException;
 import pe.edu.upc.ice.track.platform.iam.domain.model.aggregates.User;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.*;
+import pe.edu.upc.ice.track.platform.iam.domain.model.entities.LegalConsent;
 import pe.edu.upc.ice.track.platform.iam.domain.model.entities.RefreshToken;
 import pe.edu.upc.ice.track.platform.iam.domain.model.entities.Role;
 import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.*;
+import pe.edu.upc.ice.track.platform.iam.domain.repositories.LegalConsentRepository;
 import pe.edu.upc.ice.track.platform.iam.domain.repositories.RefreshTokenRepository;
 import pe.edu.upc.ice.track.platform.iam.domain.repositories.RoleRepository;
 import pe.edu.upc.ice.track.platform.iam.domain.repositories.UserRepository;
@@ -48,6 +50,8 @@ class UserCommandServiceImplTest {
   private static final String NEW_RAW_TOKEN = "new-raw-refresh-token";
 
   @Mock
+  private LegalConsentRepository legalConsentRepository;
+  @Mock
   private UserRepository userRepository;
   @Mock
   private HashingService hashingService;
@@ -72,7 +76,8 @@ class UserCommandServiceImplTest {
     // The constructor derives a dummy hash used to equalize timing for unknown accounts.
     doReturn(DUMMY_HASH).when(hashingService).encode(any(CharSequence.class));
     service = new UserCommandServiceImpl(userRepository, hashingService, tokenService, roleRepository,
-        googleTokenService, externalProfileService, refreshTokenRepository, refreshTokenService);
+        googleTokenService, externalProfileService, refreshTokenRepository, refreshTokenService,
+        legalConsentRepository);
     transaction = new TransactionTestSupport();
   }
 
@@ -362,6 +367,102 @@ class UserCommandServiceImplTest {
     assertThat(user.hasRole(Roles.OWNER_ROLE)).isTrue();
     verify(roleRepository, never()).save(any(Role.class));
     verify(userRepository, times(1)).save(any(User.class));
+    var consent = ArgumentCaptor.forClass(LegalConsent.class);
+    verify(legalConsentRepository, times(1)).save(consent.capture());
+    assertThat(consent.getValue().getUserId()).isEqualTo(USER_ID);
+    assertThat(consent.getValue().getDocumentsVersion()).isEqualTo(LegalDocuments.CURRENT_VERSION);
+  }
+
+  @Test
+  @DisplayName("handle(SignUpOwnerCommand) -> legal documents other than the current ones yield LEGAL_DOCUMENTS_VERSION_CONFLICT and nothing is saved (AAA)")
+  void signUpOwnerOutdatedLegalDocuments() {
+    // Arrange
+    var command = new SignUpOwnerCommand(USERNAME, PASSWORD, EMAIL, FULL_NAME, contactDetails(), RUC, "2020-01-01");
+
+    // Act
+    var result = service.handle(command);
+
+    // Assert
+    assertThat(failureError(result).code()).isEqualTo("LEGAL_DOCUMENTS_VERSION_CONFLICT");
+    verifyNoInteractions(userRepository, externalProfileService, legalConsentRepository);
+  }
+
+  @Test
+  @DisplayName("handle(CompleteGoogleTechnicianRegistrationCommand) -> outdated legal documents are rejected before the token is verified (AAA)")
+  void completeGoogleTechnicianOutdatedLegalDocuments() {
+    // Arrange
+    var command = new CompleteGoogleTechnicianRegistrationCommand(
+        GOOGLE_ID_TOKEN, USERNAME, contactDetails(), SPECIALITY, CERTIFICATION_NUMBER, "2020-01-01");
+
+    // Act
+    var result = service.handle(command);
+
+    // Assert
+    assertThat(failureError(result).code()).isEqualTo("LEGAL_DOCUMENTS_VERSION_CONFLICT");
+    verifyNoInteractions(googleTokenService, userRepository, legalConsentRepository);
+  }
+
+  @Test
+  @DisplayName("handle(AcceptLegalDocumentsCommand) -> stores the consent of an account that had not accepted the current documents (AAA)")
+  void acceptLegalDocumentsStoresConsent() {
+    // Arrange
+    when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(localOwner()));
+    when(legalConsentRepository.findByUserIdAndDocumentsVersion(USER_ID, LegalDocuments.CURRENT_VERSION))
+        .thenReturn(Optional.empty());
+    when(legalConsentRepository.save(any(LegalConsent.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    // Act
+    var consent = successValue(service.handle(new AcceptLegalDocumentsCommand(USERNAME, LEGAL_VERSION)));
+
+    // Assert
+    assertThat(consent.getUserId()).isEqualTo(USER_ID);
+    assertThat(consent.getDocumentsVersion()).isEqualTo(LegalDocuments.CURRENT_VERSION);
+    verify(legalConsentRepository, times(1)).save(any(LegalConsent.class));
+  }
+
+  @Test
+  @DisplayName("handle(AcceptLegalDocumentsCommand) -> accepting the same version again keeps the first consent (AAA)")
+  void acceptLegalDocumentsKeepsFirstConsent() {
+    // Arrange
+    var first = new LegalConsent(9L, USER_ID, LegalDocuments.CURRENT_VERSION, Instant.parse("2026-12-04T15:00:00Z"));
+    when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(localOwner()));
+    when(legalConsentRepository.findByUserIdAndDocumentsVersion(USER_ID, LegalDocuments.CURRENT_VERSION))
+        .thenReturn(Optional.of(first));
+
+    // Act
+    var consent = successValue(service.handle(new AcceptLegalDocumentsCommand(USERNAME, LEGAL_VERSION)));
+
+    // Assert
+    assertThat(consent).isSameAs(first);
+    verify(legalConsentRepository, never()).save(any(LegalConsent.class));
+  }
+
+  @Test
+  @DisplayName("handle(AcceptLegalDocumentsCommand) -> an outdated version yields LEGAL_DOCUMENTS_VERSION_CONFLICT (AAA)")
+  void acceptLegalDocumentsOutdatedVersion() {
+    // Arrange
+    when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(localOwner()));
+
+    // Act
+    var result = service.handle(new AcceptLegalDocumentsCommand(USERNAME, "2020-01-01"));
+
+    // Assert
+    assertThat(failureError(result).code()).isEqualTo("LEGAL_DOCUMENTS_VERSION_CONFLICT");
+    verifyNoInteractions(legalConsentRepository);
+  }
+
+  @Test
+  @DisplayName("handle(AcceptLegalDocumentsCommand) -> an account that no longer exists is unauthorized (AAA)")
+  void acceptLegalDocumentsUnknownAccount() {
+    // Arrange
+    when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.empty());
+
+    // Act
+    var result = service.handle(new AcceptLegalDocumentsCommand(USERNAME, LEGAL_VERSION));
+
+    // Assert
+    assertThat(failureError(result).code()).isEqualTo("UNAUTHORIZED");
+    verifyNoInteractions(legalConsentRepository);
   }
 
   @Test
@@ -437,6 +538,7 @@ class UserCommandServiceImplTest {
     assertThat(error.code()).isEqualTo("VALIDATION_ERROR");
     assertThat(error.details()).isEqualTo("Invalid phone");
     verify(transaction.status(), times(1)).setRollbackOnly();
+    verify(legalConsentRepository, never()).save(any(LegalConsent.class));
   }
 
   @Test
@@ -909,7 +1011,7 @@ class UserCommandServiceImplTest {
         any())).thenReturn(PROFILE_ID);
     stubSessionOpening(registered);
     var command = new CompleteGoogleOwnerRegistrationCommand(
-        GOOGLE_ID_TOKEN, "  " + USERNAME + "  ", contactDetails(), RUC);
+        GOOGLE_ID_TOKEN, "  " + USERNAME + "  ", contactDetails(), RUC, LEGAL_VERSION);
 
     // Act
     var result = service.handle(command);

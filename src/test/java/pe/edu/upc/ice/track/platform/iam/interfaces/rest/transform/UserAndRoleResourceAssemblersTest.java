@@ -30,7 +30,7 @@ class UserAndRoleResourceAssemblersTest {
   @DisplayName("CurrentUserResourceFromEntityAssembler.toResourceFromEntity(User, String) -> adds the e-mail to the user data (AAA)")
   void currentUserResource() {
     // Act
-    var resource = CurrentUserResourceFromEntityAssembler.toResourceFromEntity(localTechnician(), EMAIL);
+    var resource = CurrentUserResourceFromEntityAssembler.toResourceFromEntity(localTechnician(), EMAIL, false);
 
     // Assert
     assertThat(resource.id()).isEqualTo(USER_ID);
@@ -43,7 +43,7 @@ class UserAndRoleResourceAssemblersTest {
   @Test
   @DisplayName("CurrentUserResourceFromEntityAssembler.toResourceFromEntity(User, String) -> keeps a null e-mail (AAA)")
   void currentUserResourceWithoutEmail() {
-    assertThat(CurrentUserResourceFromEntityAssembler.toResourceFromEntity(localOwner(), null).email()).isNull();
+    assertThat(CurrentUserResourceFromEntityAssembler.toResourceFromEntity(localOwner(), null, false).email()).isNull();
   }
 
   @Test
@@ -53,7 +53,7 @@ class UserAndRoleResourceAssemblersTest {
     var tokens = sessionTokens();
 
     // Act
-    var resource = AuthenticatedUserResourceFromEntityAssembler.toResourceFromEntity(localOwner(), tokens);
+    var resource = AuthenticatedUserResourceFromEntityAssembler.toResourceFromEntity(localOwner(), tokens, false);
 
     // Assert
     assertThat(resource.id()).isEqualTo(USER_ID);

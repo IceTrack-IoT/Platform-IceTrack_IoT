@@ -14,6 +14,7 @@ import pe.edu.upc.ice.track.platform.iam.application.internal.outboundservices.t
 import pe.edu.upc.ice.track.platform.iam.application.internal.outboundservices.tokens.TokenService;
 import pe.edu.upc.ice.track.platform.iam.domain.exceptions.RefreshTokenException;
 import pe.edu.upc.ice.track.platform.iam.domain.model.aggregates.User;
+import pe.edu.upc.ice.track.platform.iam.domain.model.commands.AcceptLegalDocumentsCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.CompleteGoogleOwnerRegistrationCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.CompleteGoogleTechnicianRegistrationCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.LinkGoogleAccountCommand;
@@ -24,14 +25,17 @@ import pe.edu.upc.ice.track.platform.iam.domain.model.commands.SignInByLocalComm
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.SignOutCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.SignUpOwnerCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.SignUpTechnicianCommand;
+import pe.edu.upc.ice.track.platform.iam.domain.model.entities.LegalConsent;
 import pe.edu.upc.ice.track.platform.iam.domain.model.entities.RefreshToken;
 import pe.edu.upc.ice.track.platform.iam.domain.model.entities.Role;
 import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.AuthErrorCode;
 import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.AuthProvider;
 import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.ClientChannel;
 import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.ContactDetails;
+import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.LegalDocuments;
 import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.Roles;
 import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.SessionTokens;
+import pe.edu.upc.ice.track.platform.iam.domain.repositories.LegalConsentRepository;
 import pe.edu.upc.ice.track.platform.iam.domain.repositories.RefreshTokenRepository;
 import pe.edu.upc.ice.track.platform.iam.domain.repositories.RoleRepository;
 import pe.edu.upc.ice.track.platform.iam.domain.repositories.UserRepository;
@@ -95,6 +99,12 @@ import java.util.function.Function;
  * since that is a concurrent refresh by the legitimate client. Every rejection is a
  * {@link RefreshTokenException} carrying a typed {@link AuthErrorCode}. Expired tokens are removed
  * by {@link PurgeExpiredRefreshTokensCommand}.</p>
+ *
+ * <p><strong>Legal consent.</strong> Every registration carries the version of the legal documents
+ * the user accepted. Only the version in force is admitted, otherwise the answer is
+ * {@code 409 LEGAL_DOCUMENTS_VERSION_CONFLICT}, and the consent is stored in the same transaction
+ * as the account. An account registered before the documents in force accepts them through
+ * {@link AcceptLegalDocumentsCommand}.</p>
  */
 @Service
 @Slf4j
@@ -111,6 +121,7 @@ public class UserCommandServiceImpl implements UserCommandService {
   private final ExternalProfileService externalProfileService;
   private final RefreshTokenRepository refreshTokenRepository;
   private final RefreshTokenService refreshTokenService;
+  private final LegalConsentRepository legalConsentRepository;
 
   /**
    * Hash of a random value nobody knows, computed once with the configured encoder so it costs
@@ -127,7 +138,8 @@ public class UserCommandServiceImpl implements UserCommandService {
       GoogleTokenService googleTokenService,
       ExternalProfileService externalProfileService,
       RefreshTokenRepository refreshTokenRepository,
-      RefreshTokenService refreshTokenService) {
+      RefreshTokenService refreshTokenService,
+      LegalConsentRepository legalConsentRepository) {
     this.userRepository = userRepository;
     this.hashingService = hashingService;
     this.tokenService = tokenService;
@@ -136,6 +148,7 @@ public class UserCommandServiceImpl implements UserCommandService {
     this.externalProfileService = externalProfileService;
     this.refreshTokenRepository = refreshTokenRepository;
     this.refreshTokenService = refreshTokenService;
+    this.legalConsentRepository = legalConsentRepository;
     this.dummyPasswordHash = hashingService.encode(UUID.randomUUID().toString());
   }
 
@@ -163,12 +176,16 @@ public class UserCommandServiceImpl implements UserCommandService {
     if (command == null) {
       return Result.failure(ApplicationError.validationError("command", "Owner sign-up command must not be null"));
     }
+    if (!LegalDocuments.isCurrent(command.acceptedLegalVersion())) {
+      return Result.failure(AuthenticationErrors.legalDocumentsVersionOutdated());
+    }
     return signUpLocally(
         command.username(),
         command.password(),
         command.email(),
         Roles.OWNER_ROLE,
-        user -> createOwnerProfile(user, command.fullName(), command.email(), command.contactDetails(), command.ruc()));
+        user -> createOwnerProfile(user, command.fullName(), command.email(), command.contactDetails(), command.ruc()))
+        .map(this::recordLegalConsent);
   }
 
   // inherited javadoc
@@ -177,6 +194,9 @@ public class UserCommandServiceImpl implements UserCommandService {
   public Result<User, ApplicationError> handle(SignUpTechnicianCommand command) {
     if (command == null) {
       return Result.failure(ApplicationError.validationError("command", "Technician sign-up command must not be null"));
+    }
+    if (!LegalDocuments.isCurrent(command.acceptedLegalVersion())) {
+      return Result.failure(AuthenticationErrors.legalDocumentsVersionOutdated());
     }
     return signUpLocally(
         command.username(),
@@ -189,7 +209,8 @@ public class UserCommandServiceImpl implements UserCommandService {
             command.email(),
             command.contactDetails(),
             command.speciality(),
-            command.certificationNumber()));
+            command.certificationNumber()))
+        .map(this::recordLegalConsent);
   }
 
   // inherited javadoc
@@ -247,6 +268,9 @@ public class UserCommandServiceImpl implements UserCommandService {
     if (command == null) {
       return Result.failure(ApplicationError.validationError("command", "Google owner registration command must not be null"));
     }
+    if (!LegalDocuments.isCurrent(command.acceptedLegalVersion())) {
+      return Result.failure(AuthenticationErrors.legalDocumentsVersionOutdated());
+    }
     return verifyGoogleIdToken(command.idToken()).flatMap(googleUserInfo -> completeGoogleRegistration(
         googleUserInfo,
         command.username(),
@@ -262,6 +286,9 @@ public class UserCommandServiceImpl implements UserCommandService {
     if (command == null) {
       return Result.failure(ApplicationError.validationError("command", "Google technician registration command must not be null"));
     }
+    if (!LegalDocuments.isCurrent(command.acceptedLegalVersion())) {
+      return Result.failure(AuthenticationErrors.legalDocumentsVersionOutdated());
+    }
     return verifyGoogleIdToken(command.idToken()).flatMap(googleUserInfo -> completeGoogleRegistration(
         googleUserInfo,
         command.username(),
@@ -273,6 +300,28 @@ public class UserCommandServiceImpl implements UserCommandService {
             command.contactDetails(),
             command.speciality(),
             command.certificationNumber())));
+  }
+
+  // inherited javadoc
+  @Override
+  @Transactional
+  public Result<LegalConsent, ApplicationError> handle(AcceptLegalDocumentsCommand command) {
+    if (command == null) {
+      return Result.failure(ApplicationError.validationError("command", "Legal consent command must not be null"));
+    }
+    var user = userRepository.findByUsername(command.username());
+    if (user.isEmpty()) {
+      return Result.failure(ApplicationError.unauthorized("The authenticated account no longer exists"));
+    }
+    if (!LegalDocuments.isCurrent(command.acceptedVersion())) {
+      return Result.failure(AuthenticationErrors.legalDocumentsVersionOutdated());
+    }
+    var userId = user.get().getId();
+    // Accepting the same version again keeps the first consent, so the history holds one row per version.
+    return Result.success(legalConsentRepository
+        .findByUserIdAndDocumentsVersion(userId, LegalDocuments.CURRENT_VERSION)
+        .orElseGet(() -> legalConsentRepository.save(
+            LegalConsent.accept(userId, command.acceptedVersion(), Instant.now()))));
   }
 
   // inherited javadoc
@@ -474,7 +523,9 @@ public class UserCommandServiceImpl implements UserCommandService {
       }
 
       var user = User.registeredWithGoogle(username, googleUserInfo.subject(), toPersistedRole(role));
-      return registerWithProfile(user, profileProvisioner).map(savedUser -> authenticate(savedUser, channel));
+      return registerWithProfile(user, profileProvisioner)
+          .map(this::recordLegalConsent)
+          .map(savedUser -> authenticate(savedUser, channel));
     });
   }
 
@@ -560,6 +611,18 @@ public class UserCommandServiceImpl implements UserCommandService {
         contactDetails.country(),
         speciality,
         certificationNumber);
+  }
+
+  /**
+   * Stores the consent of a newly registered account to the legal documents in force, in the
+   * registration's transaction. The version was checked when the command was handled.
+   *
+   * @param user the persisted account
+   * @return the same account
+   */
+  private User recordLegalConsent(User user) {
+    legalConsentRepository.save(LegalConsent.accept(user.getId(), LegalDocuments.CURRENT_VERSION, Instant.now()));
+    return user;
   }
 
   /**

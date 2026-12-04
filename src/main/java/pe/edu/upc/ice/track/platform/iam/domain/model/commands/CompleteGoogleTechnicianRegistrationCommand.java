@@ -16,13 +16,16 @@ import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.ContactDetail
  * @param contactDetails      the phone number and address captured by the onboarding form; required
  * @param speciality          the technician's speciality; required
  * @param certificationNumber the number of the technician's certification; required
+ * @param acceptedLegalVersion the version of the legal documents the user accepted; required. It must be
+ *                             the one in force when the command is handled
  */
 public record CompleteGoogleTechnicianRegistrationCommand(
     String idToken,
     String username,
     ContactDetails contactDetails,
     String speciality,
-    String certificationNumber) {
+    String certificationNumber,
+    String acceptedLegalVersion) {
 
   /**
    * Validates that every component was supplied.
@@ -42,6 +45,9 @@ public record CompleteGoogleTechnicianRegistrationCommand(
     }
     if (certificationNumber == null || certificationNumber.isBlank()) {
       throw new IllegalArgumentException("certificationNumber must not be null or blank");
+    }
+    if (acceptedLegalVersion == null || acceptedLegalVersion.isBlank()) {
+      throw new IllegalArgumentException("acceptedLegalVersion must not be null or blank");
     }
   }
 }

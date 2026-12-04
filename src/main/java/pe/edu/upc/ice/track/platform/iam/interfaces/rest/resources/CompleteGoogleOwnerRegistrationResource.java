@@ -15,7 +15,7 @@ import jakarta.validation.constraints.NotNull;
 @Schema(
     name = "CompleteGoogleOwnerRegistrationRequest",
     description = "Owner onboarding form completing the registration of a Google account",
-    example = "{\"id_token\": \"eyJhbGciOiJSUzI1NiIs...\", \"username\": \"john.doe\", \"phone\": \"+51 987654321\", \"street\": \"Av. Primavera\", \"number\": \"123\", \"city\": \"Lima\", \"postal_code\": \"15023\", \"country\": \"Peru\", \"ruc\": 20123456789}"
+    example = "{\"id_token\": \"eyJhbGciOiJSUzI1NiIs...\", \"username\": \"john.doe\", \"phone\": \"+51 987654321\", \"street\": \"Av. Primavera\", \"number\": \"123\", \"city\": \"Lima\", \"postal_code\": \"15023\", \"country\": \"Peru\", \"ruc\": 20123456789, \"accepted_legal_version\": \"2026-12-04\"}"
 )
 public record CompleteGoogleOwnerRegistrationResource(
     @NotBlank(message = "{validation.not-blank}")
@@ -53,6 +53,11 @@ public record CompleteGoogleOwnerRegistrationResource(
 
     @NotNull(message = "{validation.not-null}")
     @Schema(description = "11 digit taxpayer registration number (RUC)", example = "20123456789")
-    Long ruc
+    Long ruc,
+
+    @NotBlank(message = "{validation.not-blank}")
+    @Schema(description = "Version of the legal documents (privacy policy, terms of service, data processing "
+        + "agreement and compliance center) the user accepted; must be the one in force", example = "2026-12-04")
+    String acceptedLegalVersion
 ) {
 }

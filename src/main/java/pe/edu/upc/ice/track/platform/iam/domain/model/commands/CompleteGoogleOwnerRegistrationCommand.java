@@ -15,12 +15,15 @@ import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.ContactDetail
  *                       email is never used as username; it is stored on the owner profile
  * @param contactDetails the phone number and address captured by the onboarding form; required
  * @param ruc            the owner's taxpayer registration number; required
+ * @param acceptedLegalVersion the version of the legal documents the user accepted; required. It must be
+ *                             the one in force when the command is handled
  */
 public record CompleteGoogleOwnerRegistrationCommand(
     String idToken,
     String username,
     ContactDetails contactDetails,
-    Long ruc) {
+    Long ruc,
+    String acceptedLegalVersion) {
 
   /**
    * Validates that every component was supplied.
@@ -37,6 +40,9 @@ public record CompleteGoogleOwnerRegistrationCommand(
     }
     if (ruc == null) {
       throw new IllegalArgumentException("ruc must not be null");
+    }
+    if (acceptedLegalVersion == null || acceptedLegalVersion.isBlank()) {
+      throw new IllegalArgumentException("acceptedLegalVersion must not be null or blank");
     }
   }
 }

@@ -14,7 +14,7 @@ import jakarta.validation.constraints.NotBlank;
 @Schema(
     name = "CompleteGoogleTechnicianRegistrationRequest",
     description = "Technician onboarding form completing the registration of a Google account",
-    example = "{\"id_token\": \"eyJhbGciOiJSUzI1NiIs...\", \"username\": \"jane.tech\", \"phone\": \"+51 987654321\", \"street\": \"Av. Primavera\", \"number\": \"123\", \"city\": \"Lima\", \"postal_code\": \"15023\", \"country\": \"Peru\", \"speciality\": \"Refrigeration\", \"certification_number\": \"CERT-2024-001\"}"
+    example = "{\"id_token\": \"eyJhbGciOiJSUzI1NiIs...\", \"username\": \"jane.tech\", \"phone\": \"+51 987654321\", \"street\": \"Av. Primavera\", \"number\": \"123\", \"city\": \"Lima\", \"postal_code\": \"15023\", \"country\": \"Peru\", \"speciality\": \"Refrigeration\", \"certification_number\": \"CERT-2024-001\", \"accepted_legal_version\": \"2026-12-04\"}"
 )
 public record CompleteGoogleTechnicianRegistrationResource(
     @NotBlank(message = "{validation.not-blank}")
@@ -56,6 +56,11 @@ public record CompleteGoogleTechnicianRegistrationResource(
 
     @NotBlank(message = "{validation.not-blank}")
     @Schema(description = "Technician certification number", example = "CERT-2024-001")
-    String certificationNumber
+    String certificationNumber,
+
+    @NotBlank(message = "{validation.not-blank}")
+    @Schema(description = "Version of the legal documents (privacy policy, terms of service, data processing "
+        + "agreement and compliance center) the user accepted; must be the one in force", example = "2026-12-04")
+    String acceptedLegalVersion
 ) {
 }

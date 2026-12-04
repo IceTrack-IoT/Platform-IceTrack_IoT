@@ -32,20 +32,20 @@ public final class IamCommandFixtures {
   }
 
   public static SignUpOwnerCommand signUpOwnerCommand() {
-    return new SignUpOwnerCommand(USERNAME, PASSWORD, EMAIL, FULL_NAME, contactDetails(), RUC);
+    return new SignUpOwnerCommand(USERNAME, PASSWORD, EMAIL, FULL_NAME, contactDetails(), RUC, LEGAL_VERSION);
   }
 
   public static SignUpTechnicianCommand signUpTechnicianCommand() {
     return new SignUpTechnicianCommand(USERNAME, PASSWORD, EMAIL, FULL_NAME, contactDetails(), SPECIALITY,
-        CERTIFICATION_NUMBER);
+        CERTIFICATION_NUMBER, LEGAL_VERSION);
   }
 
   public static CompleteGoogleOwnerRegistrationCommand completeGoogleOwnerRegistrationCommand() {
-    return new CompleteGoogleOwnerRegistrationCommand(GOOGLE_ID_TOKEN, USERNAME, contactDetails(), RUC);
+    return new CompleteGoogleOwnerRegistrationCommand(GOOGLE_ID_TOKEN, USERNAME, contactDetails(), RUC, LEGAL_VERSION);
   }
 
   public static CompleteGoogleTechnicianRegistrationCommand completeGoogleTechnicianRegistrationCommand() {
     return new CompleteGoogleTechnicianRegistrationCommand(GOOGLE_ID_TOKEN, USERNAME, contactDetails(),
-        SPECIALITY, CERTIFICATION_NUMBER);
+        SPECIALITY, CERTIFICATION_NUMBER, LEGAL_VERSION);
   }
 }

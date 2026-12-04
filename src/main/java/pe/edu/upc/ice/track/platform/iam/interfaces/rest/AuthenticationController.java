@@ -22,14 +22,18 @@ import org.springframework.web.bind.annotation.RestController;
 import pe.edu.upc.ice.track.platform.iam.application.commandservices.UserCommandService;
 import pe.edu.upc.ice.track.platform.iam.application.queryservices.UserQueryService;
 import pe.edu.upc.ice.track.platform.iam.domain.model.aggregates.User;
+import pe.edu.upc.ice.track.platform.iam.domain.model.commands.AcceptLegalDocumentsCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetCurrentUserQuery;
+import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetLegalConsentStatusQuery;
 import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetUserEmailByUserIdQuery;
 import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.SessionTokens;
 import pe.edu.upc.ice.track.platform.iam.interfaces.rest.resources.AuthErrorResource;
 import pe.edu.upc.ice.track.platform.iam.interfaces.rest.resources.AuthenticatedUserResource;
 import pe.edu.upc.ice.track.platform.iam.interfaces.rest.resources.CompleteGoogleOwnerRegistrationResource;
 import pe.edu.upc.ice.track.platform.iam.interfaces.rest.resources.CompleteGoogleTechnicianRegistrationResource;
+import pe.edu.upc.ice.track.platform.iam.interfaces.rest.resources.AcceptLegalDocumentsResource;
 import pe.edu.upc.ice.track.platform.iam.interfaces.rest.resources.CurrentUserResource;
+import pe.edu.upc.ice.track.platform.iam.interfaces.rest.resources.LegalConsentResource;
 import pe.edu.upc.ice.track.platform.iam.interfaces.rest.resources.LinkGoogleAccountResource;
 import pe.edu.upc.ice.track.platform.iam.interfaces.rest.resources.RefreshTokenResource;
 import pe.edu.upc.ice.track.platform.iam.interfaces.rest.resources.SignInWithGoogleResource;
@@ -58,7 +62,7 @@ import pe.edu.upc.ice.track.platform.shared.interfaces.rest.transform.ResponseEn
  * AuthenticationController
  * <p>
  *     This controller is responsible for handling authentication requests.
- *     It exposes ten endpoints:
+ *     It exposes eleven endpoints:
  *     <ul>
  *         <li>POST /api/v1/authentication/sign-in/local</li>
  *         <li>POST /api/v1/authentication/sign-up/owner</li>
@@ -70,14 +74,15 @@ import pe.edu.upc.ice.track.platform.shared.interfaces.rest.transform.ResponseEn
  *         <li>POST /api/v1/authentication/refresh-token</li>
  *         <li>POST /api/v1/authentication/logout</li>
  *         <li>GET /api/v1/authentication/me</li>
+ *         <li>POST /api/v1/authentication/legal-consent</li>
  *     </ul>
  * </p>
  * <p>
  *     Every sign-in returns a short-lived access token together with a single-use refresh token.
  *     {@code /refresh-token} rotates the refresh token and issues a new pair; {@code /logout}
  *     discards it. Both are reachable anonymously, since the refresh token is itself the
- *     credential and the access token may already be expired. {@code /me} is the only endpoint of
- *     this controller that requires a valid access token.
+ *     credential and the access token may already be expired. {@code /me} and {@code /legal-consent}
+ *     are the only endpoints of this controller that require a valid access token.
  * </p>
  * <p>
  *     Registration endpoints are role explicit: the role is implied by the path and never sent by
@@ -163,7 +168,7 @@ public class AuthenticationController {
     var result = userCommandService.handle(signInByLocalCommand);
     return ResponseEntityAssembler.toResponseEntityFromResult(
         result,
-        AuthenticationController::toAuthenticatedUserResource,
+        this::toAuthenticatedUserResource,
         HttpStatus.OK);
   }
 
@@ -296,7 +301,7 @@ public class AuthenticationController {
     var result = userCommandService.handle(signInByGoogleCommand);
     return ResponseEntityAssembler.toResponseEntityFromResult(
         result,
-        AuthenticationController::toAuthenticatedUserResource,
+        this::toAuthenticatedUserResource,
         HttpStatus.OK);
   }
 
@@ -352,7 +357,7 @@ public class AuthenticationController {
     var result = userCommandService.handle(linkGoogleAccountCommand);
     return ResponseEntityAssembler.toResponseEntityFromResult(
         result,
-        AuthenticationController::toAuthenticatedUserResource,
+        this::toAuthenticatedUserResource,
         HttpStatus.OK);
   }
 
@@ -388,7 +393,7 @@ public class AuthenticationController {
     var result = userCommandService.handle(command);
     return ResponseEntityAssembler.toResponseEntityFromResult(
         result,
-        AuthenticationController::toAuthenticatedUserResource,
+        this::toAuthenticatedUserResource,
         HttpStatus.CREATED);
   }
 
@@ -425,7 +430,7 @@ public class AuthenticationController {
     var result = userCommandService.handle(command);
     return ResponseEntityAssembler.toResponseEntityFromResult(
         result,
-        AuthenticationController::toAuthenticatedUserResource,
+        this::toAuthenticatedUserResource,
         HttpStatus.CREATED);
   }
 
@@ -474,7 +479,7 @@ public class AuthenticationController {
     var result = userCommandService.handle(refreshTokenCommand);
     return ResponseEntityAssembler.toResponseEntityFromResult(
         result,
-        AuthenticationController::toAuthenticatedUserResource,
+        this::toAuthenticatedUserResource,
         HttpStatus.OK);
   }
 
@@ -541,7 +546,53 @@ public class AuthenticationController {
     }
     // The email address is owned by the profile, so it is resolved separately from the account.
     var email = userQueryService.handle(new GetUserEmailByUserIdQuery(user.get().getId())).orElse(null);
-    return ResponseEntity.ok(CurrentUserResourceFromEntityAssembler.toResourceFromEntity(user.get(), email));
+    var legalConsentRequired = !userQueryService.handle(new GetLegalConsentStatusQuery(user.get().getId()));
+    return ResponseEntity.ok(
+        CurrentUserResourceFromEntityAssembler.toResourceFromEntity(user.get(), email, legalConsentRequired));
+  }
+
+  /**
+   * Records that the authenticated account accepts the legal documents in force.
+   *
+   * @param principal the principal resolved from the bearer token
+   * @param resource  the payload carrying the accepted version
+   * @return the consent
+   * @see LegalConsentResource
+   */
+  @PostMapping(value = "/legal-consent", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(
+      summary = "Accept the legal documents in force",
+      description = "Records that the account accepts the privacy policy, terms of service, data processing agreement "
+          + "and compliance center of the given version, which must be the one in force. Accepting the same version "
+          + "again keeps the first acceptance. Needed when a sign-in answered legal_consent_required = true.",
+      security = @SecurityRequirement(name = "bearerAuth")
+  )
+  @ApiResponses(value = {
+      @ApiResponse(
+          responseCode = "200",
+          description = "Legal documents accepted",
+          content = @Content(schema = @Schema(implementation = LegalConsentResource.class))
+      ),
+      @ApiResponse(responseCode = "400", description = "VALIDATION_ERROR - accepted_legal_version is missing",
+          content = @Content(schema = @Schema(implementation = ErrorResource.class))),
+      @ApiResponse(responseCode = "401", description = "Unauthorized - JWT token required or invalid"),
+      @ApiResponse(responseCode = "409", description = "LEGAL_DOCUMENTS_VERSION_CONFLICT - the version is not the one "
+          + "in force; read the documents again and accept the current one",
+          content = @Content(schema = @Schema(implementation = ErrorResource.class)))
+  })
+  public ResponseEntity<?> acceptLegalDocuments(
+      @AuthenticationPrincipal UserDetails principal,
+      @Valid @RequestBody AcceptLegalDocumentsResource resource) {
+    if (principal == null || principal.getUsername().isBlank()) {
+      return ErrorResponseAssembler.toErrorResponseFromApplicationError(
+          ApplicationError.unauthorized("No authenticated user"));
+    }
+    var result = userCommandService.handle(
+        new AcceptLegalDocumentsCommand(principal.getUsername(), resource.acceptedLegalVersion()));
+    return ResponseEntityAssembler.toResponseEntityFromResult(
+        result,
+        consent -> new LegalConsentResource(consent.getDocumentsVersion(), consent.getAcceptedAt()),
+        HttpStatus.OK);
   }
 
   /**
@@ -550,9 +601,11 @@ public class AuthenticationController {
    * @param authenticatedUser the authenticated user paired with its session tokens
    * @return the authenticated user resource
    */
-  private static AuthenticatedUserResource toAuthenticatedUserResource(ImmutablePair<User, SessionTokens> authenticatedUser) {
+  private AuthenticatedUserResource toAuthenticatedUserResource(ImmutablePair<User, SessionTokens> authenticatedUser) {
+    var user = authenticatedUser.getLeft();
     return AuthenticatedUserResourceFromEntityAssembler.toResourceFromEntity(
-        authenticatedUser.getLeft(),
-        authenticatedUser.getRight());
+        user,
+        authenticatedUser.getRight(),
+        !userQueryService.handle(new GetLegalConsentStatusQuery(user.getId())));
   }
 }

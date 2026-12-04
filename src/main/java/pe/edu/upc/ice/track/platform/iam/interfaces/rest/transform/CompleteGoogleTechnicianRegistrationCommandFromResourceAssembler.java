@@ -31,6 +31,7 @@ public class CompleteGoogleTechnicianRegistrationCommandFromResourceAssembler {
         resource.username(),
         contactDetails,
         resource.speciality(),
-        resource.certificationNumber());
+        resource.certificationNumber(),
+        resource.acceptedLegalVersion());
   }
 }

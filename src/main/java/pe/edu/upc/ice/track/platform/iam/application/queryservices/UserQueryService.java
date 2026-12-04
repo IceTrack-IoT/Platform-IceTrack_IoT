@@ -3,6 +3,7 @@ package pe.edu.upc.ice.track.platform.iam.application.queryservices;
 import pe.edu.upc.ice.track.platform.iam.domain.model.aggregates.User;
 import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetAllUsersQuery;
 import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetCurrentUserQuery;
+import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetLegalConsentStatusQuery;
 import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetUserByIdQuery;
 import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetUserByUsernameQuery;
 import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetUserEmailByUserIdQuery;
@@ -53,5 +54,13 @@ public interface UserQueryService {
    * @return the email address, or empty when the account has no profile
    */
   Optional<String> handle(GetUserEmailByUserIdQuery query);
+
+  /**
+   * Handles the check of whether an account accepted the legal documents in force.
+   *
+   * @param query legal-consent-status query
+   * @return {@code true} when the account accepted the current version
+   */
+  boolean handle(GetLegalConsentStatusQuery query);
 
 }

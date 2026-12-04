@@ -31,6 +31,7 @@ public class SignUpTechnicianCommandFromResourceAssembler {
         resource.fullName(),
         contactDetails,
         resource.speciality(),
-        resource.certificationNumber());
+        resource.certificationNumber(),
+        resource.acceptedLegalVersion());
   }
 }

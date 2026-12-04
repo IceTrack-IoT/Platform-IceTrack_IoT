@@ -2,6 +2,7 @@ package pe.edu.upc.ice.track.platform.iam.application.commandservices;
 
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import pe.edu.upc.ice.track.platform.iam.domain.model.aggregates.User;
+import pe.edu.upc.ice.track.platform.iam.domain.model.commands.AcceptLegalDocumentsCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.CompleteGoogleOwnerRegistrationCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.CompleteGoogleTechnicianRegistrationCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.LinkGoogleAccountCommand;
@@ -12,6 +13,7 @@ import pe.edu.upc.ice.track.platform.iam.domain.model.commands.SignInByLocalComm
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.SignOutCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.SignUpOwnerCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.SignUpTechnicianCommand;
+import pe.edu.upc.ice.track.platform.iam.domain.model.entities.LegalConsent;
 import pe.edu.upc.ice.track.platform.iam.domain.model.valueobjects.SessionTokens;
 import pe.edu.upc.ice.track.platform.shared.application.result.ApplicationError;
 import pe.edu.upc.ice.track.platform.shared.application.result.Result;
@@ -114,6 +116,18 @@ public interface UserCommandService {
    *         or an ApplicationError when the token, the form or the profile is rejected
    */
   Result<ImmutablePair<User, SessionTokens>, ApplicationError> handle(CompleteGoogleTechnicianRegistrationCommand command);
+
+  /**
+   * Records that the authenticated account accepts the legal documents in force.
+   *
+   * <p>Accepting a version already accepted keeps the first consent. A version that is not the
+   * one in force is rejected with {@code LEGAL_DOCUMENTS_VERSION_CONFLICT}.</p>
+   *
+   * @param command the command carrying the username and the accepted version
+   * @return a Result containing the consent, or an ApplicationError when the account no longer
+   *         exists or the version is not the current one
+   */
+  Result<LegalConsent, ApplicationError> handle(AcceptLegalDocumentsCommand command);
 
   /**
    * Exchanges a refresh token for a new session, rotating the refresh token.

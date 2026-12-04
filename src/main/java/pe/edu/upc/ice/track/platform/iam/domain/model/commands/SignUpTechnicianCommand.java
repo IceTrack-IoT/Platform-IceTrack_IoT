@@ -19,6 +19,8 @@ import java.util.Locale;
  * @param contactDetails      the phone number and address captured by the onboarding form; required
  * @param speciality          the technician's speciality; required
  * @param certificationNumber the number of the technician's certification; required
+ * @param acceptedLegalVersion the version of the legal documents the user accepted; required. It must be
+ *                             the one in force when the command is handled
  */
 public record SignUpTechnicianCommand(
     String username,
@@ -27,7 +29,8 @@ public record SignUpTechnicianCommand(
     String fullName,
     ContactDetails contactDetails,
     String speciality,
-    String certificationNumber) {
+    String certificationNumber,
+    String acceptedLegalVersion) {
 
   /**
    * Validates that every component was supplied.
@@ -43,6 +46,7 @@ public record SignUpTechnicianCommand(
     }
     requireText(speciality, "speciality");
     requireText(certificationNumber, "certificationNumber");
+    requireText(acceptedLegalVersion, "acceptedLegalVersion");
   }
 
   private static void requireText(String value, String field) {

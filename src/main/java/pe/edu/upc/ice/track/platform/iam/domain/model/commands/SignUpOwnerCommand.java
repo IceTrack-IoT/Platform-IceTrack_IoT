@@ -18,6 +18,8 @@ import java.util.Locale;
  * @param contactDetails the phone number and address captured by the onboarding form; required
  * @param ruc            the owner's taxpayer registration number; required. Its format is
  *                       enforced by the {@code profiles} context
+ * @param acceptedLegalVersion the version of the legal documents the user accepted; required. It must be
+ *                             the one in force when the command is handled
  */
 public record SignUpOwnerCommand(
     String username,
@@ -25,7 +27,8 @@ public record SignUpOwnerCommand(
     String email,
     String fullName,
     ContactDetails contactDetails,
-    Long ruc) {
+    Long ruc,
+    String acceptedLegalVersion) {
 
   /**
    * Validates that every component was supplied.
@@ -42,6 +45,7 @@ public record SignUpOwnerCommand(
     if (ruc == null) {
       throw new IllegalArgumentException("ruc must not be null");
     }
+    requireText(acceptedLegalVersion, "acceptedLegalVersion");
   }
 
   private static void requireText(String value, String field) {
