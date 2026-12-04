@@ -270,7 +270,8 @@ class NotificationCommandServiceImplTest {
 
     // Assert
     var saved = onlySavedNotification();
-    assertThat(saved.getMessage()).isEqualTo("Equipment 10 reported a new SENSOR_FAILURE alert.");
+    assertThat(saved.getMessage()).isEqualTo("Equipment 10: the temperature probe reports invalid or frozen "
+        + "readings; the temperature shown may not be reliable. Check or replace the sensor.");
     assertThat(saved.getTemplate().key()).isEqualTo(MessageTemplate.ALERT_SENSOR_FAILURE_RAISED);
     assertThat(saved.getTemplate().params()).containsOnlyKeys("equipment_id");
   }
