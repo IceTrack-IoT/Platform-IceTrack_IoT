@@ -7,6 +7,7 @@ import pe.edu.upc.ice.track.platform.assets.domain.repositories.SiteRepository;
 import pe.edu.upc.ice.track.platform.assets.infrastructure.persistence.jpa.assemblers.SitePersistenceAssembler;
 import pe.edu.upc.ice.track.platform.assets.infrastructure.persistence.jpa.repositories.SitePersistenceRepository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -53,6 +54,17 @@ public class SiteRepositoryImpl implements SiteRepository {
       return List.of();
     }
     return sitePersistenceRepository.findByOwnerProfilesIdOrderByNameAsc(ownerId).stream()
+        .map(SitePersistenceAssembler::toDomainFromPersistence)
+        .toList();
+  }
+
+  // inherited javadoc
+  @Override
+  public List<Site> findByIds(Collection<Long> siteIds) {
+    if (siteIds == null || siteIds.isEmpty()) {
+      return List.of();
+    }
+    return sitePersistenceRepository.findAllById(siteIds).stream()
         .map(SitePersistenceAssembler::toDomainFromPersistence)
         .toList();
   }

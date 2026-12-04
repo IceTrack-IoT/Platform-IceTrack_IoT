@@ -14,9 +14,11 @@ import pe.edu.upc.ice.track.platform.assets.domain.repositories.SiteRepository;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -272,6 +274,31 @@ public class AssetContextFacade {
       }
     }
     return Map.copyOf(names);
+  }
+
+  /**
+   * Describes the sites carrying the given identifiers.
+   *
+   * <p>Profiles calls this to show a technician the sites where it worked for an owner, with what it
+   * needs to get there again.</p>
+   *
+   * @param siteIds identifiers of the sites
+   * @return one summary per site found, in no particular order; empty when none is given or found
+   */
+  @Transactional(readOnly = true)
+  public List<SiteSummary> fetchSiteSummaries(Collection<Long> siteIds) {
+    if (siteIds == null || siteIds.isEmpty()) {
+      return List.of();
+    }
+    return siteRepository.findByIds(siteIds.stream().filter(Objects::nonNull).distinct().toList()).stream()
+        .map(site -> new SiteSummary(
+            site.getSiteId(),
+            site.getOwnerId(),
+            site.getName(),
+            site.getAddress() == null ? null : site.getAddress().value(),
+            site.getLocation() == null ? null : site.getLocation().latitude(),
+            site.getLocation() == null ? null : site.getLocation().longitude()))
+        .toList();
   }
 
   /**

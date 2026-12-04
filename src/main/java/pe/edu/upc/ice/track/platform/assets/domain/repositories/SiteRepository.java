@@ -2,6 +2,7 @@ package pe.edu.upc.ice.track.platform.assets.domain.repositories;
 
 import pe.edu.upc.ice.track.platform.assets.domain.model.aggregates.Site;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,6 +32,14 @@ public interface SiteRepository {
    * @return the sites of that owner, empty when it has none
    */
   List<Site> findByOwnerId(Long ownerId);
+
+  /**
+   * Find the sites carrying any of the given identifiers.
+   *
+   * @param siteIds the site identifiers
+   * @return the sites found, in no particular order; identifiers no site carries are skipped
+   */
+  List<Site> findByIds(Collection<Long> siteIds);
 
   /**
    * Check whether a site already exists.
