@@ -1,6 +1,7 @@
 package pe.edu.upc.ice.track.platform.profiles.infrastructure.persistence.jpa.assemblers;
 
 import pe.edu.upc.ice.track.platform.profiles.domain.model.aggregates.TechnicianProfile;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.SearchTerm;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.Speciality;
 import pe.edu.upc.ice.track.platform.profiles.infrastructure.persistence.jpa.entities.TechnicianProfilePersistenceEntity;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.UserId;
@@ -34,6 +35,19 @@ public final class TechnicianProfilePersistenceAssembler {
     ProfilePersistenceAssembler.copySharedAttributes(technician, entity);
     entity.setSpeciality(technician.getSpeciality().name());
     entity.setCertificationNumber(technician.getCertificationNumber());
+    entity.setSearchText(searchTextOf(technician));
     return entity;
+  }
+
+  /**
+   * @param technician the technician profile
+   * @return what the technician directory searches: the name, the speciality and the certification
+   *         number, normalized, in that order so the text also sorts by name
+   */
+  public static String searchTextOf(TechnicianProfile technician) {
+    return SearchTerm.searchableTextOf(
+        technician.getFullName().getFullName(),
+        technician.getSpeciality().name(),
+        technician.getCertificationNumber());
   }
 }

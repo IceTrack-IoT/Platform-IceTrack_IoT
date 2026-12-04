@@ -4,6 +4,8 @@ import pe.edu.upc.ice.track.platform.profiles.domain.model.aggregates.OwnerProfi
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetAllOwnersQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetOwnerByIdQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetOwnerByUserIdQuery;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetOwnerDirectoryQuery;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.readmodels.OwnerDirectoryPage;
 
 import java.util.List;
 import java.util.Optional;
@@ -36,4 +38,13 @@ public interface OwnerQueryService {
    * @return every owner profile
    */
   List<OwnerProfile> handle(GetAllOwnersQuery query);
+
+  /**
+   * Handle Get Owner Directory Query.
+   *
+   * @param query the query naming the technician, the search and the requested page
+   * @return one page of the owners the technician may find, those it worked with first, each with the
+   *         work it did for them
+   */
+  OwnerDirectoryPage handle(GetOwnerDirectoryQuery query);
 }

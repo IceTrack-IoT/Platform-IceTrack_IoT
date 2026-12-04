@@ -6,11 +6,13 @@ import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetPublicTech
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetTechnicianByIdQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetTechnicianByUserIdQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetTechnicianMetricsQuery;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetTechniciansWhoServedOwnerQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.readmodels.TechnicianDirectoryPage;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.readmodels.TechnicianMetrics;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Technician Query Service
@@ -56,4 +58,12 @@ public interface TechnicianQueryService {
    * @return one page of the technicians matching the filters, each with its projected statistics
    */
   TechnicianDirectoryPage handle(GetPublicTechnicianDirectoryQuery query);
+
+  /**
+   * Handle Get Technicians Who Served Owner Query.
+   *
+   * @param query the query naming the owner
+   * @return the identifiers of the technicians that completed at least one request of the owner
+   */
+  Set<Long> handle(GetTechniciansWhoServedOwnerQuery query);
 }

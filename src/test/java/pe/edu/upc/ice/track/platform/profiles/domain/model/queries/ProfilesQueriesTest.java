@@ -73,4 +73,29 @@ class ProfilesQueriesTest {
     assertThatThrownBy(() -> new GetPublicTechnicianDirectoryQuery(null, null, null, null, 0, 0))
         .hasMessage("Parameter 'size' must be at least 1");
   }
+
+  @Test
+  @DisplayName("new GetPublicTechnicianDirectoryQuery(search of 1 character, or served_me without an owner) -> IllegalArgumentException (AAA)")
+  void rejectsShortSearchAndServedMeWithoutOwner() {
+    // Act & Assert
+    assertThatThrownBy(() -> new GetPublicTechnicianDirectoryQuery(" a ", null, null, null, 0, 10))
+        .hasMessage("Parameter 'search' must hold between 2 and 100 characters");
+    assertThatThrownBy(() -> new GetPublicTechnicianDirectoryQuery(null, null, null, null, 0, 10, null, true))
+        .hasMessage("Parameter 'served_me' needs an owner to be read for");
+    assertThat(new GetPublicTechnicianDirectoryQuery("Peña", null, null, null, 0, 10).searchTerm().value())
+        .isEqualTo("pena");
+  }
+
+  @Test
+  @DisplayName("new GetOwnerDirectoryQuery(...) -> size capped at 100; bad technician or paging refused (AAA)")
+  void ownerDirectoryQuery() {
+    // Act & Assert
+    assertThat(new GetOwnerDirectoryQuery(6L, null, false, 0, 500).size()).isEqualTo(GetOwnerDirectoryQuery.MAX_PAGE_SIZE);
+    assertThatThrownBy(() -> new GetOwnerDirectoryQuery(null, null, false, 0, 20))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new GetOwnerDirectoryQuery(6L, null, false, -1, 20))
+        .hasMessage("Parameter 'page' must not be negative");
+    assertThatThrownBy(() -> new GetOwnerDirectoryQuery(6L, null, false, 0, 0))
+        .hasMessage("Parameter 'size' must be at least 1");
+  }
 }

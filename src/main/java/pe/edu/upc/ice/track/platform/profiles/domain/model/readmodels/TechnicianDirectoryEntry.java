@@ -12,11 +12,23 @@ import java.util.Optional;
  * the technician, so a technician may have none yet. That reads as no completed service and no
  * rating, never as a rating of zero.</p>
  *
- * @param profile the technician profile; required
- * @param metrics the technician's projected statistics, or {@code null} when nothing was projected
- *                for it yet
+ * @param profile      the technician profile; required
+ * @param metrics      the technician's projected statistics, or {@code null} when nothing was
+ *                     projected for it yet
+ * @param servedCaller whether the technician completed a service request of the owner reading the
+ *                     directory
  */
-public record TechnicianDirectoryEntry(TechnicianProfile profile, TechnicianMetrics metrics) {
+public record TechnicianDirectoryEntry(TechnicianProfile profile, TechnicianMetrics metrics, boolean servedCaller) {
+
+  /**
+   * Builds an entry for a technician that never served the reader.
+   *
+   * @param profile the technician profile; required
+   * @param metrics the technician's projected statistics, or {@code null}
+   */
+  public TechnicianDirectoryEntry(TechnicianProfile profile, TechnicianMetrics metrics) {
+    this(profile, metrics, false);
+  }
 
   /**
    * Validates that the profile is present.

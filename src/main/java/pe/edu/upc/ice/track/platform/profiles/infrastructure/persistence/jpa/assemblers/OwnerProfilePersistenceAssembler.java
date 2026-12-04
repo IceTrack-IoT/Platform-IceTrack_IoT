@@ -2,6 +2,7 @@ package pe.edu.upc.ice.track.platform.profiles.infrastructure.persistence.jpa.as
 
 import pe.edu.upc.ice.track.platform.profiles.domain.model.aggregates.OwnerProfile;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.Ruc;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.SearchTerm;
 import pe.edu.upc.ice.track.platform.profiles.infrastructure.persistence.jpa.entities.OwnerProfilePersistenceEntity;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.UserId;
 
@@ -32,6 +33,15 @@ public final class OwnerProfilePersistenceAssembler {
     var entity = new OwnerProfilePersistenceEntity();
     ProfilePersistenceAssembler.copySharedAttributes(owner, entity);
     entity.setRuc(owner.getRuc().value());
+    entity.setSearchText(searchTextOf(owner));
     return entity;
+  }
+
+  /**
+   * @param owner the owner profile
+   * @return what the owner directory searches: the owner's name, normalized
+   */
+  public static String searchTextOf(OwnerProfile owner) {
+    return SearchTerm.searchableTextOf(owner.getFullName().getFullName());
   }
 }

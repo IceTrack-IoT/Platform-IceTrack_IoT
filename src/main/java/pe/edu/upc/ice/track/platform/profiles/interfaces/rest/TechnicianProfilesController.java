@@ -23,12 +23,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import pe.edu.upc.ice.track.platform.profiles.application.commandservices.TechnicianCommandService;
+import pe.edu.upc.ice.track.platform.profiles.application.internal.outboundservices.ratelimiting.DirectorySearchRateLimiterPort;
 import pe.edu.upc.ice.track.platform.profiles.application.queryservices.TechnicianQueryService;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetAllTechniciansQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetPublicTechnicianDirectoryQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetTechnicianByIdQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetTechnicianByUserIdQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetTechnicianMetricsQuery;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetTechniciansWhoServedOwnerQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.aggregates.TechnicianProfile;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.TechnicianDirectorySort;
 import pe.edu.upc.ice.track.platform.profiles.interfaces.rest.authorization.ProfileAccessEvaluator;
@@ -49,6 +51,7 @@ import pe.edu.upc.ice.track.platform.shared.interfaces.rest.transform.ResponseEn
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * REST controller that exposes the technician profiles.
@@ -69,20 +72,24 @@ public class TechnicianProfilesController {
   private final TechnicianQueryService technicianQueryService;
   private final TechnicianCommandService technicianCommandService;
   private final ProfileAccessEvaluator profileAccessEvaluator;
+  private final DirectorySearchRateLimiterPort directorySearchRateLimiter;
 
   /**
    * Constructor
-   * @param technicianQueryService   The {@link TechnicianQueryService} instance
-   * @param technicianCommandService The {@link TechnicianCommandService} instance
-   * @param profileAccessEvaluator   The {@link ProfileAccessEvaluator} deciding what a caller may read
+   * @param technicianQueryService     The {@link TechnicianQueryService} instance
+   * @param technicianCommandService   The {@link TechnicianCommandService} instance
+   * @param profileAccessEvaluator     The {@link ProfileAccessEvaluator} deciding what a caller may read
+   * @param directorySearchRateLimiter The port limiting how often a caller reads the directories
    */
   public TechnicianProfilesController(
       TechnicianQueryService technicianQueryService,
       TechnicianCommandService technicianCommandService,
-      ProfileAccessEvaluator profileAccessEvaluator) {
+      ProfileAccessEvaluator profileAccessEvaluator,
+      DirectorySearchRateLimiterPort directorySearchRateLimiter) {
     this.technicianQueryService = technicianQueryService;
     this.technicianCommandService = technicianCommandService;
     this.profileAccessEvaluator = profileAccessEvaluator;
+    this.directorySearchRateLimiter = directorySearchRateLimiter;
   }
 
   /**
@@ -124,23 +131,30 @@ public class TechnicianProfilesController {
    * choosing whom to assign work to does not ask technician by technician. Personal data - email,
    * phone, home address - is never part of it.</p>
    *
-   * @param search Case-insensitive text matched against the full name or the speciality; optional
+   * @param search Text matched against the full name, the speciality or the certification number,
+   *               whatever its case and accents; 2 to 100 characters; optional
    * @param speciality Restrict to technicians of exactly this speciality; optional
    * @param minRating Restrict to technicians rated at least this much, sent as {@code min_rating}; optional
+   * @param servedMe Restrict to technicians that completed a request of the caller, sent as
+   *                 {@code served_me}; defaults to {@code false}
    * @param sort {@code name}, {@code rating} or {@code completed_services}; defaults to {@code name}
    * @param page Zero-based page index; defaults to 0
    * @param size Page size, capped at 100; defaults to 20
-   * @return A {@link PagedTechnicianPublicProfileResource}
+   * @param authentication The authenticated principal
+   * @return A {@link PagedTechnicianPublicProfileResource}, or 429 when the caller read the directories
+   *         too often
    */
   @GetMapping("/public")
   @PreAuthorize("hasAuthority('" + RoleAuthorities.ROLE_OWNER + "')")
   @Operation(
       summary = "Get the public technician directory",
       description = "Lists the public profile of the technicians - name, speciality, certification number, "
-          + "completed_services and average_rating - one page at a time. Optionally searched by name or "
-          + "speciality, filtered by an exact speciality and by a minimum rating, which leaves out technicians "
-          + "not rated yet, and ordered by name, by rating (best first, unrated last) or by completed services "
-          + "(most first). Email, phone and address are never included. A size above 100 is capped to 100.",
+          + "completed_services, average_rating and served_me - one page at a time. Optionally searched by name, "
+          + "speciality or certification number, whatever the case and accents, filtered by an exact speciality, "
+          + "by a minimum rating, which leaves out technicians not rated yet, and by served_me, which keeps the "
+          + "technicians that completed a request of the caller, and ordered by name, by rating (best first, "
+          + "unrated last) or by completed services (most first). Email, phone and address are never included. "
+          + "A size above 100 is capped to 100. Both directories together allow 60 reads per minute per caller.",
       security = @SecurityRequirement(name = "bearerAuth"))
   @ApiResponses(value = {
       @ApiResponse(
@@ -148,14 +162,17 @@ public class TechnicianProfilesController {
           description = "Technicians found",
           content = @Content(schema = @Schema(implementation = PagedTechnicianPublicProfileResource.class))
       ),
-      @ApiResponse(responseCode = "400", description = "VALIDATION_ERROR - unknown sort, min_rating outside 0 to 5, "
-          + "negative page or size below 1"),
+      @ApiResponse(responseCode = "400", description = "VALIDATION_ERROR - search shorter than 2 or longer than "
+          + "100 characters, unknown sort, min_rating outside 0 to 5, negative page or size below 1"),
       @ApiResponse(responseCode = "401", description = "Unauthorized - JWT token required or invalid"),
-      @ApiResponse(responseCode = "403", description = "Forbidden - the caller is not an owner")
+      @ApiResponse(responseCode = "403", description = "Forbidden - the caller is not an owner"),
+      @ApiResponse(responseCode = "429", description = "TOO_MANY_REQUESTS - more than 60 directory reads in a "
+          + "minute; Retry-After is 60")
   })
-  public ResponseEntity<PagedTechnicianPublicProfileResource> getPublicTechnicianDirectory(
+  public ResponseEntity<?> getPublicTechnicianDirectory(
       @RequestParam(required = false)
-      @Parameter(description = "Case-insensitive search matching the full name or the speciality", example = "jane")
+      @Parameter(description = "Search matching the full name, the speciality or the certification number, whatever "
+          + "the case and accents; 2 to 100 characters", example = "jane")
       String search,
       @RequestParam(required = false)
       @Parameter(description = "Restrict to technicians of exactly this speciality", example = "Refrigeration")
@@ -163,6 +180,9 @@ public class TechnicianProfilesController {
       @RequestParam(name = "min_rating", required = false)
       @Parameter(description = "Restrict to technicians rated at least this much, from 0 to 5", example = "4")
       Double minRating,
+      @RequestParam(name = "served_me", defaultValue = "false")
+      @Parameter(description = "Keep only the technicians that completed a service request of the caller", example = "true")
+      Boolean servedMe,
       @RequestParam(required = false)
       @Parameter(description = "Order of the directory: name, rating or completed_services", example = "rating")
       String sort,
@@ -171,11 +191,32 @@ public class TechnicianProfilesController {
       Integer page,
       @RequestParam(defaultValue = "20")
       @Parameter(description = "Page size, capped at 100", example = "20")
-      Integer size
+      Integer size,
+      Authentication authentication
   ) {
-    var query = new GetPublicTechnicianDirectoryQuery(search, speciality, minRating, toDirectorySort(sort), page, size);
+    if (!directorySearchRateLimiter.tryAcquire(authentication.getName())) {
+      return tooManyDirectoryReads();
+    }
+    var callerOwnerId = profileAccessEvaluator.resolveOwnerProfile(authentication)
+        .map(owner -> owner.getUserProfileId())
+        .orElse(null);
+    var query = new GetPublicTechnicianDirectoryQuery(search, speciality, minRating, toDirectorySort(sort), page, size,
+        callerOwnerId, Boolean.TRUE.equals(servedMe) && callerOwnerId != null);
     return ResponseEntity.ok(
         TechnicianPublicProfileResourceFromEntityAssembler.toPagedResourceFromPage(technicianQueryService.handle(query)));
+  }
+
+  /**
+   * Answers a caller that read the directories more often than allowed.
+   *
+   * @return 429 {@code TOO_MANY_REQUESTS} with a {@code Retry-After} header
+   */
+  static ResponseEntity<?> tooManyDirectoryReads() {
+    var response = ErrorResponseAssembler.toErrorResponseFromApplicationError(
+        ApplicationError.tooManyRequests("The directories allow 60 reads per minute; wait before searching again"));
+    return ResponseEntity.status(response.getStatusCode())
+        .header("Retry-After", String.valueOf(DirectorySearchRateLimiterPort.RETRY_AFTER_SECONDS))
+        .body(response.getBody());
   }
 
   /**
@@ -214,10 +255,12 @@ public class TechnicianProfilesController {
    * Get the public profile of a technician
    *
    * <p>What any owner may see of a technician when choosing whom to assign work to: professional
-   * data plus the completed services and average rating projected from Service Request Management.
-   * Personal data - email, phone, home address - is never part of it.</p>
+   * data plus the completed services and average rating projected from Service Request Management,
+   * and whether it already served the caller. Personal data - email, phone, home address - is never
+   * part of it.</p>
    *
    * @param technicianId The technician profile ID
+   * @param authentication The authenticated principal
    * @return A {@link TechnicianPublicProfileResource}, or 404 when no technician carries that ID
    */
   @GetMapping("/{technicianId}/public")
@@ -225,7 +268,7 @@ public class TechnicianProfilesController {
   @Operation(
       summary = "Get the public profile of a technician",
       description = "Retrieves a technician's name, speciality and certification number together with "
-          + "completed_services and average_rating. average_rating is null, and rating_available false, until the "
+          + "completed_services, average_rating and served_me. average_rating is null, and rating_available false, until the "
           + "technician's first review. Email, phone and address are never included. The statistics are a read "
           + "model updated shortly after each completion or review, so they may lag a few seconds behind.",
       security = @SecurityRequirement(name = "bearerAuth"))
@@ -242,12 +285,18 @@ public class TechnicianProfilesController {
   public ResponseEntity<?> getTechnicianPublicProfile(
       @PathVariable
       @Parameter(description = "Technician profile unique identifier", example = "7", required = true)
-      Long technicianId
+      Long technicianId,
+      Authentication authentication
   ) {
+    var servedCaller = profileAccessEvaluator.resolveOwnerProfile(authentication)
+        .map(owner -> technicianQueryService.handle(new GetTechniciansWhoServedOwnerQuery(owner.getUserProfileId())))
+        .orElse(Set.of());
     return technicianQueryService.handle(new GetTechnicianByIdQuery(technicianId))
         .<ResponseEntity<?>>map(profile -> ResponseEntity.ok(
             TechnicianPublicProfileResourceFromEntityAssembler.toResourceFromEntity(
-                profile, technicianQueryService.handle(new GetTechnicianMetricsQuery(technicianId)))))
+                profile,
+                technicianQueryService.handle(new GetTechnicianMetricsQuery(technicianId)),
+                servedCaller.contains(technicianId))))
         .orElseGet(() -> ErrorResponseAssembler.toErrorResponseFromApplicationError(
             ApplicationError.notFound(TECHNICIAN_RESOURCE, technicianId.toString())));
   }

@@ -12,7 +12,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
     description = "Public technician profile with operational statistics",
     example = "{\"id\": 7, \"full_name\": \"Jane Doe\", \"speciality\": \"Refrigeration\", "
         + "\"certification_number\": \"CERT-2024-001\", \"completed_services\": 12, \"average_rating\": 4.6, "
-        + "\"rating_available\": true}")
+        + "\"rating_available\": true, \"served_me\": false}")
 public record TechnicianPublicProfileResource(
     @Schema(description = "Technician profile unique identifier", example = "7")
     Long id,
@@ -34,6 +34,10 @@ public record TechnicianPublicProfileResource(
     Double averageRating,
 
     @Schema(description = "Whether average_rating is available, i.e. the technician has been reviewed", example = "true")
-    Boolean ratingAvailable
+    Boolean ratingAvailable,
+
+    @Schema(description = "Whether the technician completed at least one service request of the calling owner",
+        example = "false")
+    Boolean servedMe
 ) {
 }

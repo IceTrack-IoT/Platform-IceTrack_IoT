@@ -15,7 +15,7 @@ public class OwnerProfileResourceFromEntityAssembler {
    *
    * @param entity the owner profile
    * @param view   how much of it the caller may see; {@code CONTACT} hides the address, the RUC and the
-   *               version
+   *               version, {@code NAME_ONLY} the email and the phone as well
    * @return the resource
    */
   public static OwnerProfileResource toResourceFromEntity(OwnerProfile entity, ProfileView view) {

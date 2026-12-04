@@ -21,16 +21,22 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import pe.edu.upc.ice.track.platform.profiles.application.commandservices.OwnerCommandService;
+import pe.edu.upc.ice.track.platform.profiles.application.internal.outboundservices.ratelimiting.DirectorySearchRateLimiterPort;
 import pe.edu.upc.ice.track.platform.profiles.application.queryservices.OwnerQueryService;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetOwnerByIdQuery;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetOwnerByUserIdQuery;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetOwnerDirectoryQuery;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.SearchTerm;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.aggregates.OwnerProfile;
 import pe.edu.upc.ice.track.platform.profiles.interfaces.rest.authorization.ProfileAccessEvaluator;
 import pe.edu.upc.ice.track.platform.profiles.interfaces.rest.authorization.ProfileView;
 import pe.edu.upc.ice.track.platform.profiles.interfaces.rest.resources.OwnerProfileResource;
+import pe.edu.upc.ice.track.platform.profiles.interfaces.rest.resources.PagedOwnerDirectoryResource;
 import pe.edu.upc.ice.track.platform.profiles.interfaces.rest.resources.UpdateOwnerResource;
+import pe.edu.upc.ice.track.platform.profiles.interfaces.rest.transform.OwnerDirectoryResourceFromPageAssembler;
 import pe.edu.upc.ice.track.platform.profiles.interfaces.rest.transform.OwnerProfileResourceFromEntityAssembler;
 import pe.edu.upc.ice.track.platform.profiles.interfaces.rest.transform.UpdateOwnerCommandFromResourceAssembler;
 import pe.edu.upc.ice.track.platform.shared.application.result.ApplicationError;
@@ -55,6 +61,9 @@ import java.util.Optional;
  * accepts the profile's {@code version} in {@code If-Match}.</p>
  *
  * <p>{@code GET /me} answers the caller's own profile without threading its account identifier.</p>
+ *
+ * <p>{@code GET /directory} is the owner directory a technician searches: the owners it worked with,
+ * with their contact channels and the sites it worked at, and the name only of any other owner.</p>
  */
 @RestController
 @RequestMapping(value = "/api/v1/profiles/owners", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -65,20 +74,24 @@ public class OwnerProfilesController {
   private final OwnerQueryService ownerQueryService;
   private final OwnerCommandService ownerCommandService;
   private final ProfileAccessEvaluator profileAccessEvaluator;
+  private final DirectorySearchRateLimiterPort directorySearchRateLimiter;
 
   /**
    * Constructor
-   * @param ownerQueryService      The {@link OwnerQueryService} instance
-   * @param ownerCommandService    The {@link OwnerCommandService} instance
-   * @param profileAccessEvaluator The {@link ProfileAccessEvaluator} deciding what a caller may read
+   * @param ownerQueryService          The {@link OwnerQueryService} instance
+   * @param ownerCommandService        The {@link OwnerCommandService} instance
+   * @param profileAccessEvaluator     The {@link ProfileAccessEvaluator} deciding what a caller may read
+   * @param directorySearchRateLimiter The port limiting how often a caller reads the directories
    */
   public OwnerProfilesController(
       OwnerQueryService ownerQueryService,
       OwnerCommandService ownerCommandService,
-      ProfileAccessEvaluator profileAccessEvaluator) {
+      ProfileAccessEvaluator profileAccessEvaluator,
+      DirectorySearchRateLimiterPort directorySearchRateLimiter) {
     this.ownerQueryService = ownerQueryService;
     this.ownerCommandService = ownerCommandService;
     this.profileAccessEvaluator = profileAccessEvaluator;
+    this.directorySearchRateLimiter = directorySearchRateLimiter;
   }
 
   /**
@@ -141,6 +154,78 @@ public class OwnerProfilesController {
   }
 
   /**
+   * Get one page of the owner directory a technician searches
+   *
+   * <p>The owners the caller worked with - a request of the owner is still assigned to it, or it
+   * completed one - come first, the most recently engaged first, with their contact channels, the sites
+   * the caller worked at and its requests for them. The other owners whose name matches the search
+   * follow, by name, with their name only; without a search they are not listed. The owner's address
+   * and RUC are never included.</p>
+   *
+   * @param search     Text matched against the owner's name and, for owners the caller worked with, the
+   *                   name and address of the sites it worked at; 2 to 100 characters; optional
+   * @param workedWith Keep only the owners the caller worked with, sent as {@code worked_with}
+   * @param page       Zero-based page index; defaults to 0
+   * @param size       Page size, capped at 100; defaults to 20
+   * @param authentication The authenticated principal
+   * @return A {@link PagedOwnerDirectoryResource}, or 429 when the caller read the directories too often
+   */
+  @GetMapping("/directory")
+  @PreAuthorize("hasAuthority('" + RoleAuthorities.ROLE_TECHNICIAN + "')")
+  @Operation(
+      summary = "Search the owner directory",
+      description = "Lists owners for a technician, one page at a time. The owners the caller worked with (a request "
+          + "of theirs still assigned to it, or one it completed; a rejected or canceled request does not count) come "
+          + "first, the most recently engaged first, with email, phone, the sites it worked at and its requests for "
+          + "them, even after those requests are over. The other owners whose name matches search follow by name, "
+          + "with their name only; without search they are left out. search ignores case and accents and, for owners "
+          + "the caller worked with, also matches the name and address of the sites it worked at. The owner's address "
+          + "and RUC are never included. A size above 100 is capped to 100. Both directories together allow 60 reads "
+          + "per minute per caller.",
+      security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponses(value = {
+      @ApiResponse(
+          responseCode = "200",
+          description = "Owners found",
+          content = @Content(schema = @Schema(implementation = PagedOwnerDirectoryResource.class))
+      ),
+      @ApiResponse(responseCode = "400", description = "VALIDATION_ERROR - search shorter than 2 or longer than "
+          + "100 characters, negative page or size below 1"),
+      @ApiResponse(responseCode = "401", description = "Unauthorized - JWT token required or invalid"),
+      @ApiResponse(responseCode = "403", description = "Forbidden - the caller is not a technician"),
+      @ApiResponse(responseCode = "429", description = "TOO_MANY_REQUESTS - more than 60 directory reads in a "
+          + "minute; Retry-After is 60")
+  })
+  public ResponseEntity<?> getOwnerDirectory(
+      @RequestParam(required = false)
+      @Parameter(description = "Search matching the owner's name and the sites the caller worked at; 2 to 100 "
+          + "characters", example = "torres")
+      String search,
+      @RequestParam(name = "worked_with", defaultValue = "false")
+      @Parameter(description = "Keep only the owners the caller worked with", example = "true")
+      Boolean workedWith,
+      @RequestParam(defaultValue = "0")
+      @Parameter(description = "Zero-based page index", example = "0")
+      Integer page,
+      @RequestParam(defaultValue = "20")
+      @Parameter(description = "Page size, capped at 100", example = "20")
+      Integer size,
+      Authentication authentication
+  ) {
+    if (!directorySearchRateLimiter.tryAcquire(authentication.getName())) {
+      return TechnicianProfilesController.tooManyDirectoryReads();
+    }
+    var technician = profileAccessEvaluator.resolveTechnicianProfile(authentication);
+    if (technician.isEmpty()) {
+      return ErrorResponseAssembler.toErrorResponseFromApplicationError(
+          ApplicationError.notFound("Technician", "me"));
+    }
+    var query = new GetOwnerDirectoryQuery(
+        technician.get().getUserProfileId(), SearchTerm.ofNullable(search), Boolean.TRUE.equals(workedWith), page, size);
+    return ResponseEntity.ok(OwnerDirectoryResourceFromPageAssembler.toPagedResourceFromPage(ownerQueryService.handle(query)));
+  }
+
+  /**
    * Get an owner profile by ID
    * @param ownerId The owner profile ID
    * @param authentication The authenticated principal
@@ -150,7 +235,9 @@ public class OwnerProfilesController {
   @GetMapping("/{ownerId}")
   @Operation(
       summary = "Get owner by ID",
-      description = "Retrieves an ice track owner profile by its unique identifier.",
+      description = "Retrieves an ice track owner profile by its unique identifier. The owner sees all of it; a "
+          + "technician sees the name, email and phone of an owner it works or worked for (a request still assigned "
+          + "to it, or one it completed), and the name only of any other owner; another owner gets 404.",
       security = @SecurityRequirement(name = "bearerAuth"))
   @ApiResponses(value = {
       @ApiResponse(
@@ -182,7 +269,8 @@ public class OwnerProfilesController {
   @GetMapping("/user/{userId}")
   @Operation(
       summary = "Get owner by user ID",
-      description = "Retrieves the ice track owner profile bound to a platform account.",
+      description = "Retrieves the ice track owner profile bound to a platform account, trimmed like GET "
+          + "/owners/{ownerId}.",
       security = @SecurityRequirement(name = "bearerAuth"))
   @ApiResponses(value = {
       @ApiResponse(
@@ -206,8 +294,8 @@ public class OwnerProfilesController {
 
   /**
    * Trims an owner profile to what the caller may see: all of it for the owner
-   * itself, contact channels for a technician working on one of the owner's requests, nothing
-   * otherwise.
+   * itself, contact channels for a technician working or that worked on one of the owner's requests,
+   * the name only for any other technician, nothing otherwise.
    */
   private Optional<OwnerProfileResource> toVisibleResource(
       Optional<OwnerProfile> owner, Authentication authentication) {

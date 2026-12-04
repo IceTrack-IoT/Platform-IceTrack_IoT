@@ -28,8 +28,9 @@ import java.util.Optional;
  * <p>It also decides how much of a profile a caller may <em>read</em> ({@link ProfileView}), so
  * that personal data never leaks through the directory endpoints: a caller sees all of
  * its own profile; an owner and a technician working together on an active service request see
- * each other's contact channels; an owner sees only the professional data of other technicians;
- * and anything else is answered as not found.</p>
+ * each other's contact channels, and the technician keeps the owner's once it completed a request
+ * for it; an owner sees only the professional data of other technicians; a technician sees only the
+ * name of other owners; and anything else is answered as not found.</p>
  */
 @Component("profileAccessEvaluator")
 public class ProfileAccessEvaluator {
@@ -101,8 +102,9 @@ public class ProfileAccessEvaluator {
    * @param owner          the owner profile being read
    * @param authentication the current authentication
    * @return {@link ProfileView#FULL} for the owner itself, {@link ProfileView#CONTACT} for a
-   *         technician actively assigned to one of the owner's requests, {@link ProfileView#NONE}
-   *         otherwise
+   *         technician actively assigned to one of the owner's requests or that completed one,
+   *         {@link ProfileView#NAME_ONLY} for any other technician, {@link ProfileView#NONE} otherwise
+   *         (another owner)
    */
   public ProfileView ownerProfileViewFor(OwnerProfile owner, Authentication authentication) {
     var userId = resolveUserId(authentication);
@@ -113,9 +115,8 @@ public class ProfileAccessEvaluator {
       return ProfileView.FULL;
     }
     return technicianQueryService.handle(new GetTechnicianByUserIdQuery(new UserId(userId.get())))
-        .filter(technician -> externalServiceRequestService.hasActiveEngagementBetween(
-            owner.getUserProfileId(), technician.getUserProfileId()))
-        .map(technician -> ProfileView.CONTACT)
+        .map(technician -> externalServiceRequestService.hasWorkedTogether(
+            owner.getUserProfileId(), technician.getUserProfileId()) ? ProfileView.CONTACT : ProfileView.NAME_ONLY)
         .orElse(ProfileView.NONE);
   }
 
@@ -151,6 +152,17 @@ public class ProfileAccessEvaluator {
   public Optional<OwnerProfile> resolveOwnerProfile(Authentication authentication) {
     return resolveUserId(authentication)
         .flatMap(userId -> ownerQueryService.handle(new GetOwnerByUserIdQuery(new UserId(userId))));
+  }
+
+  /**
+   * Resolves the technician profile the caller acts as.
+   *
+   * @param authentication the current authentication
+   * @return the caller's technician profile, or empty when it holds none
+   */
+  public Optional<TechnicianProfile> resolveTechnicianProfile(Authentication authentication) {
+    return resolveUserId(authentication)
+        .flatMap(userId -> technicianQueryService.handle(new GetTechnicianByUserIdQuery(new UserId(userId))));
   }
 
   /**

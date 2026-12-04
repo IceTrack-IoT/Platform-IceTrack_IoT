@@ -27,6 +27,18 @@ public final class TechnicianPublicProfileResourceFromEntityAssembler {
    */
   public static TechnicianPublicProfileResource toResourceFromEntity(TechnicianProfile profile,
                                                                      Optional<TechnicianMetrics> metrics) {
+    return toResourceFromEntity(profile, metrics, false);
+  }
+
+  /**
+   * @param profile  the technician profile
+   * @param metrics  the technician's projected metrics, empty when nothing was projected yet
+   * @param servedMe whether the technician completed a service request of the calling owner
+   * @return the public resource; a technician without metrics has no completed service and no rating
+   */
+  public static TechnicianPublicProfileResource toResourceFromEntity(TechnicianProfile profile,
+                                                                     Optional<TechnicianMetrics> metrics,
+                                                                     boolean servedMe) {
     var averageRating = metrics.map(TechnicianMetrics::getAverageRating).orElse(null);
     return new TechnicianPublicProfileResource(
         profile.getUserProfileId(),
@@ -35,7 +47,8 @@ public final class TechnicianPublicProfileResourceFromEntityAssembler {
         profile.getCertificationNumber(),
         metrics.map(TechnicianMetrics::getCompletedServicesCount).orElse(0),
         averageRating,
-        averageRating != null);
+        averageRating != null,
+        servedMe);
   }
 
   /**
@@ -47,7 +60,7 @@ public final class TechnicianPublicProfileResourceFromEntityAssembler {
   public static PagedTechnicianPublicProfileResource toPagedResourceFromPage(TechnicianDirectoryPage page) {
     return new PagedTechnicianPublicProfileResource(
         page.content().stream()
-            .map(entry -> toResourceFromEntity(entry.profile(), entry.findMetrics()))
+            .map(entry -> toResourceFromEntity(entry.profile(), entry.findMetrics(), entry.servedCaller()))
             .toList(),
         page.page(),
         page.size(),

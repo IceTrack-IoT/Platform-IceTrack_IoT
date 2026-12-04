@@ -156,23 +156,34 @@ class ProfileAccessEvaluatorTest {
     callerIsAccount(OTHER_USER_ID);
     when(technicianQueryService.handle(new GetTechnicianByUserIdQuery(new UserId(OTHER_USER_ID))))
         .thenReturn(Optional.of(technician));
-    when(externalServiceRequestService.hasActiveEngagementBetween(OWNER_ID, TECHNICIAN_ID)).thenReturn(true);
+    when(externalServiceRequestService.hasWorkedTogether(OWNER_ID, TECHNICIAN_ID)).thenReturn(true);
 
     // Act & Assert
     assertThat(evaluator.ownerProfileViewFor(persistedOwner(), authentication)).isEqualTo(ProfileView.CONTACT);
   }
 
   @Test
-  @DisplayName("ownerProfileViewFor(owner, auth) -> NONE for non-engaged technicians, non-technicians and anonymous (AAA)")
+  @DisplayName("ownerProfileViewFor(owner, auth) -> NAME_ONLY for a technician that never worked for the owner (AAA)")
+  void ownerViewNameOnly() {
+    // Arrange
+    callerIsAccount(OTHER_USER_ID);
+    when(technicianQueryService.handle(new GetTechnicianByUserIdQuery(new UserId(OTHER_USER_ID))))
+        .thenReturn(Optional.of(persistedTechnician()));
+    when(externalServiceRequestService.hasWorkedTogether(OWNER_ID, TECHNICIAN_ID)).thenReturn(false);
+
+    // Act & Assert
+    assertThat(evaluator.ownerProfileViewFor(persistedOwner(), authentication)).isEqualTo(ProfileView.NAME_ONLY);
+  }
+
+  @Test
+  @DisplayName("ownerProfileViewFor(owner, auth) -> NONE for non-technicians and anonymous (AAA)")
   void ownerViewNone() {
     // Arrange
     callerIsAccount(OTHER_USER_ID);
     when(technicianQueryService.handle(new GetTechnicianByUserIdQuery(new UserId(OTHER_USER_ID))))
-        .thenReturn(Optional.of(persistedTechnician()), Optional.empty());
-    when(externalServiceRequestService.hasActiveEngagementBetween(OWNER_ID, TECHNICIAN_ID)).thenReturn(false);
+        .thenReturn(Optional.empty());
 
     // Act & Assert
-    assertThat(evaluator.ownerProfileViewFor(persistedOwner(), authentication)).isEqualTo(ProfileView.NONE);
     assertThat(evaluator.ownerProfileViewFor(persistedOwner(), authentication)).isEqualTo(ProfileView.NONE);
     assertThat(evaluator.ownerProfileViewFor(persistedOwner(), anonymous())).isEqualTo(ProfileView.NONE);
   }

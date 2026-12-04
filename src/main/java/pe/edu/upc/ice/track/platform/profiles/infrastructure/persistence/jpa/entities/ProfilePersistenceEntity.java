@@ -66,6 +66,15 @@ public abstract class ProfilePersistenceEntity extends AuditableAbstractPersiste
   private StreetAddressPersistenceEmbeddable streetAddress;
 
   /**
+   * What the directories search: the name, and for a technician its speciality and certification
+   * number, in lower case and without diacritics (see {@code SearchTerm#normalize}). Written on every
+   * save; {@code NULL} only for a profile stored before the column existed, until
+   * {@code ProfileSearchTextBackfill} fills it in at start-up.
+   */
+  @Column(name = "search_text", length = 512)
+  private String searchText;
+
+  /**
    * Optimistic lock of every profile, and the {@code version} an owner sends back in {@code If-Match}.
    * Declared on the root of the hierarchy, as JPA requires. The column default lets the schema update
    * add it to a table that already holds rows.

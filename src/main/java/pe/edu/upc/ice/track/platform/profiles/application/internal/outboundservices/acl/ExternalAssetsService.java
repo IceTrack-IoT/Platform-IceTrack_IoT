@@ -2,10 +2,15 @@ package pe.edu.upc.ice.track.platform.profiles.application.internal.outboundserv
 
 import org.springframework.stereotype.Service;
 import pe.edu.upc.ice.track.platform.assets.interfaces.acl.AssetContextFacade;
+import pe.edu.upc.ice.track.platform.assets.interfaces.acl.SiteSummary;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.readmodels.WorkedSite;
+
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Outbound service through which the {@code profiles} bounded context reads how many sites and units
- * an owner has, for the session bootstrap.
+ * an owner has, for the session bootstrap, and describes the sites a technician worked at.
  *
  * <p>The only class in {@code profiles} that knows an {@code assets} context exists. It talks to it
  * exclusively through {@link AssetContextFacade}.</p>
@@ -38,5 +43,22 @@ public class ExternalAssetsService {
    */
   public long countEquipment(Long ownerProfileId) {
     return assetContextFacade.countEquipmentByOwner(ownerProfileId);
+  }
+
+  /**
+   * Describes sites, keeping only those of the owners they are expected to belong to.
+   *
+   * @param ownerBySite the owner profile each site is expected to belong to, by site identifier
+   * @return the sites found, by site identifier; a site of another owner is left out
+   */
+  public Map<Long, WorkedSite> fetchWorkedSites(Map<Long, Long> ownerBySite) {
+    if (ownerBySite == null || ownerBySite.isEmpty()) {
+      return Map.of();
+    }
+    return assetContextFacade.fetchSiteSummaries(ownerBySite.keySet()).stream()
+        .filter(site -> site.ownerId() != null && site.ownerId().equals(ownerBySite.get(site.siteId())))
+        .collect(Collectors.toMap(
+            SiteSummary::siteId,
+            site -> new WorkedSite(site.siteId(), site.name(), site.address(), site.latitude(), site.longitude())));
   }
 }

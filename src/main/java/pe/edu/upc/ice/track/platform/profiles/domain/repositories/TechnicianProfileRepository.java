@@ -1,6 +1,8 @@
 package pe.edu.upc.ice.track.platform.profiles.domain.repositories;
 
 import pe.edu.upc.ice.track.platform.profiles.domain.model.aggregates.TechnicianProfile;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.readmodels.ProfileSlice;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.TechnicianDirectoryCriteria;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.UserId;
 
 import java.util.List;
@@ -33,6 +35,19 @@ public interface TechnicianProfileRepository {
    * @return every technician profile
    */
   List<TechnicianProfile> findAll();
+
+  /**
+   * Find a run of the technician directory.
+   *
+   * <p>The order is total - ties fall back to the name and then to the identifier - so consecutive runs
+   * never repeat nor skip a technician.</p>
+   *
+   * @param criteria what to keep and in which order
+   * @param offset   how many matching technicians to skip; not negative
+   * @param limit    most technicians to return; not negative
+   * @return the technicians of the run, with the number matching the criteria
+   */
+  ProfileSlice<TechnicianProfile> findDirectoryPage(TechnicianDirectoryCriteria criteria, long offset, int limit);
 
   /**
    * Save a technician profile.

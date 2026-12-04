@@ -1,179 +1,153 @@
 package pe.edu.upc.ice.track.platform.profiles.application.internal.queryservices;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import pe.edu.upc.ice.track.platform.profiles.application.internal.outboundservices.acl.ExternalServiceRequestService;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.aggregates.TechnicianProfile;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetPublicTechnicianDirectoryQuery;
-import pe.edu.upc.ice.track.platform.profiles.domain.model.readmodels.TechnicianDirectoryEntry;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.queries.GetTechniciansWhoServedOwnerQuery;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.readmodels.ProfileSlice;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.readmodels.TechnicianMetrics;
+import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.TechnicianDirectoryCriteria;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.TechnicianDirectorySort;
 import pe.edu.upc.ice.track.platform.profiles.domain.repositories.TechnicianMetricsRepository;
 import pe.edu.upc.ice.track.platform.profiles.domain.repositories.TechnicianProfileRepository;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static pe.edu.upc.ice.track.platform.profiles.test.fixtures.ProfilesDomainFixtures.technicianNamed;
 
-/** Directory listing: filters, sort orders and paging of {@link TechnicianQueryServiceImpl}. */
+/**
+ * Directory listing of {@link TechnicianQueryServiceImpl}: what it asks the repository, and how it marks
+ * and completes the page. Searching, filtering, ordering and paging in the database are covered by
+ * {@code ProfileDirectoryFlowTest}.
+ */
 @ExtendWith(MockitoExtension.class)
 class TechnicianDirectoryQueryTest {
 
+  private static final Long CALLER_OWNER_ID = 50L;
   private static final TechnicianProfile ANA = technicianNamed(1L, 11L, "Ana", "Torres", "Refrigeration");
   private static final TechnicianProfile BETO = technicianNamed(2L, 12L, "Beto", "Alvarez", "HVAC");
-  private static final TechnicianProfile CARLA = technicianNamed(3L, 13L, "carla", "Ruiz", "Refrigeration");
-  private static final TechnicianProfile ANA_TWIN = technicianNamed(4L, 14L, "Ana", "Torres", "HVAC");
 
   @Mock
   private TechnicianProfileRepository technicianProfileRepository;
   @Mock
   private TechnicianMetricsRepository technicianMetricsRepository;
+  @Mock
+  private ExternalServiceRequestService externalServiceRequestService;
 
   @InjectMocks
   private TechnicianQueryServiceImpl service;
 
-  @BeforeEach
-  void setUp() {
-    lenient().when(technicianProfileRepository.findAll()).thenReturn(List.of(CARLA, BETO, ANA_TWIN, ANA));
-    lenient().when(technicianMetricsRepository.findByTechnicianProfileIds(List.of(3L, 2L, 4L, 1L))).thenReturn(List.of(
-        new TechnicianMetrics(1L, 5, 8.0, 2, null),
-        new TechnicianMetrics(2L, 10, 5.0, 1, null)));
-  }
-
-  private static GetPublicTechnicianDirectoryQuery query(String search, String speciality, Double minRating,
-                                                         TechnicianDirectorySort sort, int page, int size) {
-    return new GetPublicTechnicianDirectoryQuery(search, speciality, minRating, sort, page, size);
-  }
-
-  private List<Long> idsOf(GetPublicTechnicianDirectoryQuery query) {
-    return service.handle(query).content().stream()
-        .map(TechnicianDirectoryEntry::profile).map(TechnicianProfile::getUserProfileId).toList();
+  private TechnicianDirectoryCriteria criteriaOf(GetPublicTechnicianDirectoryQuery query, long offset, int limit) {
+    var criteria = ArgumentCaptor.forClass(TechnicianDirectoryCriteria.class);
+    verify(technicianProfileRepository).findDirectoryPage(criteria.capture(), eq(offset), eq(limit));
+    return criteria.getValue();
   }
 
   @Test
-  @DisplayName("handle(directory, NAME) -> case-insensitive by full name, ties by id (AAA)")
-  void sortByName() {
-    // Act & Assert
-    assertThat(idsOf(query(null, null, null, TechnicianDirectorySort.NAME, 0, 10))).containsExactly(1L, 4L, 2L, 3L);
-  }
+  @DisplayName("handle(directory) -> the filters reach the repository, with the search normalized and the page as an offset (AAA)")
+  void criteriaReachTheRepository() {
+    // Arrange
+    var query = new GetPublicTechnicianDirectoryQuery(
+        " Peña ", "HVAC", 4.0, TechnicianDirectorySort.RATING, 2, 10);
+    when(technicianProfileRepository.findDirectoryPage(any(), anyLong(), anyInt()))
+        .thenReturn(new ProfileSlice<>(List.of(), 0));
 
-  @Test
-  @DisplayName("handle(directory, no sort given) -> defaults to NAME (AAA)")
-  void defaultSortIsName() {
-    // Act & Assert
-    assertThat(idsOf(query(null, null, null, null, 0, 10))).containsExactly(1L, 4L, 2L, 3L);
-  }
-
-  @Test
-  @DisplayName("handle(directory, RATING) -> best rating first, unrated last ordered by name (AAA)")
-  void sortByRating() {
-    // Act & Assert
-    assertThat(idsOf(query(null, null, null, TechnicianDirectorySort.RATING, 0, 10))).containsExactly(2L, 1L, 4L, 3L);
-  }
-
-  @Test
-  @DisplayName("handle(directory, COMPLETED_SERVICES) -> most services first, ties by name (AAA)")
-  void sortByCompletedServices() {
-    // Act & Assert
-    assertThat(idsOf(query(null, null, null, TechnicianDirectorySort.COMPLETED_SERVICES, 0, 10)))
-        .containsExactly(2L, 1L, 4L, 3L);
-  }
-
-  @Test
-  @DisplayName("handle(directory, search) -> matches name or speciality, ignoring case (AAA)")
-  void searchMatchesNameOrSpeciality() {
-    // Act & Assert
-    assertThat(idsOf(query("ANA", null, null, null, 0, 10))).containsExactly(1L, 4L);
-    assertThat(idsOf(query("hvac", null, null, null, 0, 10))).containsExactly(4L, 2L);
-    assertThat(idsOf(query("zzz", null, null, null, 0, 10))).isEmpty();
-  }
-
-  @Test
-  @DisplayName("handle(directory, speciality) -> exact speciality ignoring case, not a substring (AAA)")
-  void specialityFilterIsExact() {
-    // Act & Assert
-    assertThat(idsOf(query(null, "refrigeration", null, null, 0, 10))).containsExactly(1L, 3L);
-    assertThat(idsOf(query(null, "refrig", null, null, 0, 10))).isEmpty();
-  }
-
-  @Test
-  @DisplayName("handle(directory, minRating) -> only rated technicians at or above it (AAA)")
-  void minRatingFilter() {
-    // Act & Assert
-    assertThat(idsOf(query(null, null, 4.0, null, 0, 10))).containsExactly(1L, 2L);
-    assertThat(idsOf(query(null, null, 4.5, null, 0, 10))).containsExactly(2L);
-    assertThat(idsOf(query(null, null, 0.0, null, 0, 10))).containsExactly(1L, 2L);
-  }
-
-  @Test
-  @DisplayName("handle(directory, search + speciality + minRating) -> all criteria combined (AAA)")
-  void combinedFilters() {
-    // Act & Assert
-    assertThat(idsOf(query("torres", "Refrigeration", 3.0, null, 0, 10))).containsExactly(1L);
-  }
-
-  @Test
-  @DisplayName("handle(directory, page 1 of size 2) -> second slice with page metadata (AAA)")
-  void secondPage() {
     // Act
-    var page = service.handle(query(null, null, null, null, 1, 2));
+    service.handle(query);
 
     // Assert
-    assertThat(page.content()).extracting(entry -> entry.profile().getUserProfileId()).containsExactly(2L, 3L);
-    assertThat(page.page()).isEqualTo(1);
-    assertThat(page.size()).isEqualTo(2);
-    assertThat(page.totalElements()).isEqualTo(4L);
-    assertThat(page.totalPages()).isEqualTo(2);
+    var criteria = criteriaOf(query, 20L, 10);
+    assertThat(criteria.search().value()).isEqualTo("pena");
+    assertThat(criteria.speciality()).isEqualTo("HVAC");
+    assertThat(criteria.minRating()).isEqualTo(4.0);
+    assertThat(criteria.sort()).isEqualTo(TechnicianDirectorySort.RATING);
+    assertThat(criteria.onlyTechnicianIds()).isNull();
+    verifyNoInteractions(externalServiceRequestService, technicianMetricsRepository);
   }
 
   @Test
-  @DisplayName("handle(directory, last page partially filled) -> only the remaining entries (AAA)")
-  void partialLastPage() {
-    // Act & Assert
-    assertThat(idsOf(query(null, null, null, null, 1, 3))).containsExactly(3L);
-  }
+  @DisplayName("handle(directory, served_me) -> only the technicians that served the caller are asked for (AAA)")
+  void servedMeRestrictsTheIdentifiers() {
+    // Arrange
+    var query = new GetPublicTechnicianDirectoryQuery(null, null, null, null, 0, 20, CALLER_OWNER_ID, true);
+    when(externalServiceRequestService.fetchTechnicianIdsWhoServed(CALLER_OWNER_ID)).thenReturn(Set.of(2L));
+    when(technicianProfileRepository.findDirectoryPage(any(), anyLong(), anyInt()))
+        .thenReturn(new ProfileSlice<>(List.of(BETO), 1));
+    when(technicianMetricsRepository.findByTechnicianProfileIds(List.of(2L))).thenReturn(List.of());
 
-  @Test
-  @DisplayName("handle(directory, page beyond the end) -> empty content, total still reported (AAA)")
-  void pageBeyondTheEnd() {
     // Act
-    var page = service.handle(query(null, null, null, null, 5, 10));
+    var page = service.handle(query);
 
     // Assert
-    assertThat(page.content()).isEmpty();
-    assertThat(page.totalElements()).isEqualTo(4L);
+    assertThat(criteriaOf(query, 0L, 20).onlyTechnicianIds()).containsExactly(2L);
+    assertThat(page.content()).singleElement().satisfies(entry -> assertThat(entry.servedCaller()).isTrue());
   }
 
   @Test
-  @DisplayName("handle(directory) -> entries expose metrics only for rated technicians (AAA)")
-  void entriesCarryMetrics() {
+  @DisplayName("handle(directory, read by an owner) -> every technician is kept, and those that served it are marked (AAA)")
+  void entriesAreMarkedAndCarryMetrics() {
+    // Arrange
+    var query = new GetPublicTechnicianDirectoryQuery(null, null, null, null, 0, 20, CALLER_OWNER_ID, false);
+    when(externalServiceRequestService.fetchTechnicianIdsWhoServed(CALLER_OWNER_ID)).thenReturn(Set.of(1L));
+    when(technicianProfileRepository.findDirectoryPage(any(), anyLong(), anyInt()))
+        .thenReturn(new ProfileSlice<>(List.of(ANA, BETO), 7));
+    when(technicianMetricsRepository.findByTechnicianProfileIds(List.of(1L, 2L)))
+        .thenReturn(List.of(new TechnicianMetrics(1L, 5, 8.0, 2, null)));
+
     // Act
-    var content = service.handle(query(null, null, null, TechnicianDirectorySort.RATING, 0, 10)).content();
+    var page = service.handle(query);
 
     // Assert
-    assertThat(content.get(0).completedServices()).isEqualTo(10);
-    assertThat(content.get(0).averageRating()).isEqualTo(5.0);
-    assertThat(content.get(3).findMetrics()).isEmpty();
+    assertThat(criteriaOf(query, 0L, 20).onlyTechnicianIds()).isNull();
+    assertThat(page.content()).extracting(entry -> entry.servedCaller()).containsExactly(true, false);
+    assertThat(page.content().get(0).completedServices()).isEqualTo(5);
+    assertThat(page.content().get(0).averageRating()).isEqualTo(4.0);
+    assertThat(page.content().get(1).findMetrics()).isEmpty();
+    assertThat(page.totalElements()).isEqualTo(7);
+    assertThat(page.totalPages()).isEqualTo(1);
   }
 
   @Test
-  @DisplayName("handle(directory) with no technicians -> empty page with one total page (AAA)")
+  @DisplayName("handle(directory) with no match -> empty page with one total page, no metrics read (AAA)")
   void noTechnicians() {
     // Arrange
-    lenient().when(technicianProfileRepository.findAll()).thenReturn(List.of());
-    lenient().when(technicianMetricsRepository.findByTechnicianProfileIds(List.of())).thenReturn(List.of());
+    when(technicianProfileRepository.findDirectoryPage(any(), anyLong(), anyInt()))
+        .thenReturn(new ProfileSlice<>(List.of(), 0));
 
     // Act
-    var page = service.handle(query(null, null, null, null, 0, 10));
+    var page = service.handle(new GetPublicTechnicianDirectoryQuery(null, null, null, null, 0, 10));
 
     // Assert
     assertThat(page.content()).isEmpty();
     assertThat(page.totalPages()).isEqualTo(1);
+    verify(technicianMetricsRepository, never()).findByTechnicianProfileIds(any());
+  }
+
+  @Test
+  @DisplayName("handle(technicians who served owner) -> asks Service Request Management; none without an owner (AAA)")
+  void techniciansWhoServed() {
+    // Arrange
+    when(externalServiceRequestService.fetchTechnicianIdsWhoServed(CALLER_OWNER_ID)).thenReturn(Set.of(1L, 2L));
+
+    // Act & Assert
+    assertThat(service.handle(new GetTechniciansWhoServedOwnerQuery(CALLER_OWNER_ID))).containsExactlyInAnyOrder(1L, 2L);
+    assertThat(service.handle(new GetTechniciansWhoServedOwnerQuery(null))).isEmpty();
   }
 }
