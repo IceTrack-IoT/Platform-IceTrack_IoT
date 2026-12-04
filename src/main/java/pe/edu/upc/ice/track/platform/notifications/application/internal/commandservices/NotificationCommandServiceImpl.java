@@ -81,7 +81,8 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
         saved.getType(),
         saved.getSeverity(),
         saved.getEquipmentId() == null ? null : saved.getEquipmentId().equipmentId(),
-        saved.getSourceAlertId() == null ? null : saved.getSourceAlertId().alertId()));
+        saved.getSourceAlertId() == null ? null : saved.getSourceAlertId().alertId(),
+        thresholdChangeRequestIdOf(saved)));
     var unreadCount = notificationRepository.countActiveUnreadByRecipientUserId(saved.getRecipientUserId());
     eventPublisher.publishEvent(new NotificationCreatedIntegrationEvent(
         saved.getId(),
@@ -94,6 +95,18 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
         unreadCount));
     announceUnreadCount(saved.getRecipientUserId(), unreadCount);
     return saved;
+  }
+
+  /**
+   * Reads the threshold change request a notification is about from its template values.
+   *
+   * @param notification the notification
+   * @return the request identifier, or {@code null} when the notification is not about one
+   */
+  private static Long thresholdChangeRequestIdOf(Notification notification) {
+    return notification.getTemplate().params().get("threshold_change_request_id") instanceof Number id
+        ? id.longValue()
+        : null;
   }
 
   /**

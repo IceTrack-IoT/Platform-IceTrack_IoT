@@ -52,6 +52,9 @@ public class NotificationCreatedEventHandler {
       if (event.sourceAlertId() != null) {
         data.put("alert_id", String.valueOf(event.sourceAlertId()));
       }
+      if (event.thresholdChangeRequestId() != null) {
+        data.put("threshold_change_request_id", String.valueOf(event.thresholdChangeRequestId()));
+      }
 
       var invalidTokens = pushGateway.send(tokens, titleFor(event), event.message(), data);
       if (!invalidTokens.isEmpty()) {

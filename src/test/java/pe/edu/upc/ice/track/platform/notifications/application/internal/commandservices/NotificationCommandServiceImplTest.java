@@ -100,7 +100,7 @@ class NotificationCommandServiceImplTest {
     assertThat(events).hasSize(3);
     assertThat(events.get(0)).isEqualTo(new NotificationCreatedEvent(NOTIFICATION_ID, RECIPIENT_ID,
         result.getMessage(), NotificationType.TEMPERATURE_EXCURSION, NotificationSeverity.CRITICAL, EQUIPMENT_ID,
-        ALERT_ID));
+        ALERT_ID, null));
     assertThat(events.get(1)).isEqualTo(new NotificationCreatedIntegrationEvent(NOTIFICATION_ID, RECIPIENT_ID,
         "TEMPERATURE_EXCURSION", "CRITICAL", EQUIPMENT_ID, ALERT_ID, result.getCreatedAt(), UNREAD));
     var unreadEvent = (UnreadNotificationCountChangedIntegrationEvent) events.get(2);
@@ -126,6 +126,7 @@ class NotificationCommandServiceImplTest {
     var created = (NotificationCreatedEvent) events.get(0);
     assertThat(created.equipmentId()).isNull();
     assertThat(created.sourceAlertId()).isNull();
+    assertThat(created.thresholdChangeRequestId()).isNull();
     var integration = (NotificationCreatedIntegrationEvent) events.get(1);
     assertThat(integration.equipmentId()).isNull();
     assertThat(integration.sourceAlertId()).isNull();
@@ -779,6 +780,28 @@ class NotificationCommandServiceImplTest {
 
   private static Long eqRecipient() {
     return org.mockito.ArgumentMatchers.eq(RECIPIENT_ID);
+  }
+
+  @Test
+  @DisplayName("handle(NotifyThresholdChangeResolvedCommand) -> the push event carries the proposal id (AAA)")
+  void thresholdChangePushCarriesRequestId() {
+    // Arrange
+    givenRepositoryPersists();
+    when(externalAssetManagementService.fetchEquipmentName(EQUIPMENT_ID)).thenReturn(Optional.of(EQUIPMENT_NAME));
+    doReturn("Approved").when(messageComposer).compose("notification.threshold-change-approved",
+        EQUIPMENT_NAME, 2.0, 6.0);
+    var command = new pe.edu.upc.ice.track.platform.notifications.domain.model.commands
+        .NotifyThresholdChangeResolvedCommand(15L, EQUIPMENT_ID, TECHNICIAN_ID, 2.0, 6.0,
+        pe.edu.upc.ice.track.platform.notifications.domain.model.commands
+            .NotifyThresholdChangeResolvedCommand.Outcome.APPROVED, null);
+
+    // Act
+    service.handle(command);
+
+    // Assert
+    var created = (NotificationCreatedEvent) publishedEvents().get(0);
+    assertThat(created.type()).isEqualTo(NotificationType.THRESHOLD_CHANGE_REQUEST);
+    assertThat(created.thresholdChangeRequestId()).isEqualTo(15L);
   }
 
   private static NotificationFilter eqFilter() {

@@ -39,7 +39,7 @@ class NotificationCreatedEventHandlerTest {
 
   private static NotificationCreatedEvent event(NotificationSeverity severity, Long equipmentId, Long alertId) {
     return new NotificationCreatedEvent(NOTIFICATION_ID, RECIPIENT_ID, MESSAGE, NotificationType.TEMPERATURE_EXCURSION,
-        severity, equipmentId, alertId);
+        severity, equipmentId, alertId, null);
   }
 
   @SuppressWarnings("unchecked")
@@ -113,6 +113,26 @@ class NotificationCreatedEventHandlerTest {
 
     // Assert
     assertThat(sentData("IceTrack")).containsOnlyKeys("notification_id", "type", "severity");
+  }
+
+  @Test
+  @DisplayName("on(NotificationCreatedEvent) threshold change -> payload carries the proposal id (AAA)")
+  void thresholdChangePayload() {
+    // Arrange
+    when(deviceTokenRepository.findByRecipientUserId(RECIPIENT_ID)).thenReturn(List.of(persistedDeviceToken()));
+    when(pushGateway.send(anyCollection(), anyString(), anyString(), anyMap())).thenReturn(Set.of());
+
+    // Act
+    handler.on(new NotificationCreatedEvent(NOTIFICATION_ID, RECIPIENT_ID, MESSAGE,
+        NotificationType.THRESHOLD_CHANGE_REQUEST, NotificationSeverity.INFO, EQUIPMENT_ID, null, 15L));
+
+    // Assert
+    assertThat(sentData("IceTrack")).containsOnly(
+        org.assertj.core.api.Assertions.entry("notification_id", "12"),
+        org.assertj.core.api.Assertions.entry("type", "THRESHOLD_CHANGE_REQUEST"),
+        org.assertj.core.api.Assertions.entry("severity", "INFO"),
+        org.assertj.core.api.Assertions.entry("equipment_id", "10"),
+        org.assertj.core.api.Assertions.entry("threshold_change_request_id", "15"));
   }
 
   @Test
