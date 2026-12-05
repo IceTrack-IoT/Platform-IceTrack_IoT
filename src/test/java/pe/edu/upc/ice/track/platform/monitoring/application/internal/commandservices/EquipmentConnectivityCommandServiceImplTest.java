@@ -111,8 +111,8 @@ class EquipmentConnectivityCommandServiceImplTest {
     givenLastReading();
     when(alertPolicyRepository.findApplicableTo(EQUIPMENT_ID)).thenReturn(Optional.empty());
 
-    // Act: the platform default tolerates 3 sync windows of 60 s
-    var raised = service.handle(new DetectOfflineEquipmentCommand(silentFor(Duration.ofSeconds(150))));
+    // Act: the platform default tolerates 3 sync windows of 10 s
+    var raised = service.handle(new DetectOfflineEquipmentCommand(silentFor(Duration.ofSeconds(25))));
 
     // Assert
     assertThat(raised).isZero();
@@ -123,13 +123,13 @@ class EquipmentConnectivityCommandServiceImplTest {
   @Test
   @DisplayName("handle(equipment policy tolerates more windows) -> uses the equipment policy, no alert (AAA)")
   void handleUsesEquipmentPolicy() {
-    // Arrange: the equipment policy tolerates 4 windows (240 s), the default would already fire at 200 s
+    // Arrange: the equipment policy tolerates 4 windows (40 s), the default would already fire at 35 s
     givenOnline(EQUIPMENT_ID);
     givenLastReading();
     when(alertPolicyRepository.findApplicableTo(EQUIPMENT_ID)).thenReturn(Optional.of(equipmentPolicy()));
 
     // Act
-    var raised = service.handle(new DetectOfflineEquipmentCommand(silentFor(Duration.ofSeconds(200))));
+    var raised = service.handle(new DetectOfflineEquipmentCommand(silentFor(Duration.ofSeconds(35))));
 
     // Assert
     assertThat(raised).isZero();

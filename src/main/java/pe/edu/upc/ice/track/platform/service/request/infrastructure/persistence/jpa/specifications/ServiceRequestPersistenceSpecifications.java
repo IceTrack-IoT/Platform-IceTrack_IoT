@@ -56,12 +56,24 @@ public final class ServiceRequestPersistenceSpecifications {
         TECHNICIAN_ID, Objects.requireNonNull(technicianId, "technicianId must not be null"), filter);
   }
 
+  /**
+   * Builds the specification behind the administrator's listing of every request.
+   *
+   * @param filter the restrictions; {@code null} restricts nothing
+   * @return the specification, to be used for both the rows and their count
+   */
+  public static Specification<ServiceRequestPersistenceEntity> platformWide(ServiceRequestFilter filter) {
+    return scopedListing(null, null, filter);
+  }
+
   private static Specification<ServiceRequestPersistenceEntity> scopedListing(
       String scopeAttribute, Long scopeValue, ServiceRequestFilter filter) {
     var normalized = filter == null ? ServiceRequestFilter.NONE : filter;
     return (root, query, criteriaBuilder) -> {
       var predicates = new ArrayList<Predicate>();
-      predicates.add(criteriaBuilder.equal(root.get(scopeAttribute), scopeValue));
+      if (scopeAttribute != null) {
+        predicates.add(criteriaBuilder.equal(root.get(scopeAttribute), scopeValue));
+      }
       if (!normalized.statuses().isEmpty()) {
         predicates.add(root.get(STATUS).in(normalized.statuses()));
       }

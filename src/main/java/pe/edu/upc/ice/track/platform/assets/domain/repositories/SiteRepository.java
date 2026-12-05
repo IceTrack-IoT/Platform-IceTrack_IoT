@@ -50,6 +50,13 @@ public interface SiteRepository {
   boolean existsById(Long siteId);
 
   /**
+   * Count every site of the platform, for the administrator.
+   *
+   * @return the number of sites
+   */
+  long countAll();
+
+  /**
    * Persist a site, inserting it when it is new and updating it otherwise.
    *
    * <p>An update is rejected with an

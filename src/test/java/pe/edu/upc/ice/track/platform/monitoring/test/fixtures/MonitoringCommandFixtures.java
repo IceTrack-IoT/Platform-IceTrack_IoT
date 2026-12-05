@@ -58,6 +58,11 @@ public final class MonitoringCommandFixtures {
         EdgeEventDetails.none());
   }
 
+  public static RecordEdgeEventCommand linkLostCommand() {
+    return new RecordEdgeEventCommand(EVENT_UID, EdgeEventType.DEVICE_LINK_LOST, DEVICE_ID,
+        EQUIPMENT_ID, T0, null, null, null, null, null, null, null, null, EdgeEventDetails.none());
+  }
+
   public static RecordEdgeEventCommand maintenanceEndedCommand(ClosureReason reason) {
     return new RecordEdgeEventCommand(EVENT_UID, EdgeEventType.MAINTENANCE_WINDOW_ENDED, DEVICE_ID,
         EQUIPMENT_ID, T0.plusSeconds(600), null, null, null, null, null, null, reason, START_EVENT_UID,

@@ -144,6 +144,39 @@ class UserCommandServiceImplTest {
   }
 
   @Test
+  @DisplayName("handle(SignInByLocalCommand) -> the administrator opens a session on both channels (AAA)")
+  void signInLocalAdministratorOnBothChannels() {
+    // Arrange
+    var admin = localAdmin();
+    when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(admin));
+    when(hashingService.matches(PASSWORD, ENCODED_PASSWORD)).thenReturn(true);
+    stubSessionOpening(admin);
+
+    // Act
+    var web = service.handle(signInByLocalCommand(ClientChannel.WEB));
+    var mobile = service.handle(signInByLocalCommand(ClientChannel.MOBILE));
+
+    // Assert
+    assertThat(web.isSuccess()).isTrue();
+    assertThat(mobile.isSuccess()).isTrue();
+  }
+
+  @Test
+  @DisplayName("handle(SignInByLocalCommand) -> a suspended account with the right password gets ACCOUNT_DISABLED, no session (AAA)")
+  void signInLocalSuspendedAccountIsRejected() {
+    // Arrange
+    when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(suspendedOwner()));
+    when(hashingService.matches(PASSWORD, ENCODED_PASSWORD)).thenReturn(true);
+
+    // Act
+    var result = service.handle(signInByLocalCommand(ClientChannel.WEB));
+
+    // Assert
+    assertThat(failureError(result).code()).isEqualTo("ACCOUNT_DISABLED");
+    verify(refreshTokenRepository, never()).save(any());
+  }
+
+  @Test
   @DisplayName("handle(SignInByLocalCommand) -> trims the identifier before looking the user up (AAA)")
   void signInLocalTrimsIdentifier() {
     // Arrange

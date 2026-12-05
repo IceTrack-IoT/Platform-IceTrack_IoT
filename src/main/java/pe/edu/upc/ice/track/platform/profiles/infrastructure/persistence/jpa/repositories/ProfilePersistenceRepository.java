@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.EmailAddress;
 import pe.edu.upc.ice.track.platform.profiles.infrastructure.persistence.jpa.entities.ProfilePersistenceEntity;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,6 +38,8 @@ public interface ProfilePersistenceRepository extends JpaRepository<ProfilePersi
    * @return True when a profile for the given account exists, false otherwise.
    */
   boolean existsByUserId(Long userId);
+
+  List<ProfilePersistenceEntity> findByUserIdIn(Collection<Long> userIds);
 
   /**
    * Find the profile that uses an email address, whatever its role.

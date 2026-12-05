@@ -54,7 +54,7 @@ public record DashboardSummaryResource(
           example = "{\"ACTIVE\": 10, \"MAINTENANCE\": 1, \"REPAIR\": 1, \"DEACTIVATED\": 0}")
       Map<String, Long> byStatus,
 
-      @Schema(description = "Units whose last_reading_at lies within their offline window, 60 seconds times "
+      @Schema(description = "Units whose last_reading_at lies within their offline window, 10 seconds times "
           + "missed_sync_windows_for_offline of the applicable policy, judged by the server clock", example = "9")
       long reporting,
 

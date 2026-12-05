@@ -53,4 +53,6 @@ public interface EquipmentPersistenceRepository
   boolean existsByEquipmentUid(String equipmentUid);
 
   List<EquipmentPersistenceEntity> findByOnlineTrueOrderByIdAsc();
+
+  List<EquipmentPersistenceEntity> findAllByOrderByIdAsc();
 }

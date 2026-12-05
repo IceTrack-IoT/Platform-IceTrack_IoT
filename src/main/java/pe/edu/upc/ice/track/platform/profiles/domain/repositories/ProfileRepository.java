@@ -4,6 +4,8 @@ import pe.edu.upc.ice.track.platform.profiles.domain.model.aggregates.Profile;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.EmailAddress;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.UserId;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -32,6 +34,14 @@ public interface ProfileRepository {
    * @return true when the account has a profile
    */
   boolean existsByUserId(UserId userId);
+
+  /**
+   * Find the profiles bound to some platform accounts, whatever their role.
+   *
+   * @param userIds the identifiers of the accounts; empty finds nothing
+   * @return the profiles found, in no particular order; an account without a profile is left out
+   */
+  List<Profile> findByUserIds(Collection<UserId> userIds);
 
   /**
    * Find the profile that uses an email address, whatever its role.

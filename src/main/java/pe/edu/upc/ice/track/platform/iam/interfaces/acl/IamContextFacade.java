@@ -3,9 +3,13 @@ package pe.edu.upc.ice.track.platform.iam.interfaces.acl;
 import org.apache.logging.log4j.util.Strings;
 import org.springframework.stereotype.Service;
 import pe.edu.upc.ice.track.platform.iam.application.queryservices.UserQueryService;
+import pe.edu.upc.ice.track.platform.iam.domain.model.aggregates.User;
+import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetAllUsersQuery;
 import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetUserByIdQuery;
 import pe.edu.upc.ice.track.platform.iam.domain.model.queries.GetUserByUsernameQuery;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -25,6 +29,23 @@ public class IamContextFacade {
 
   public IamContextFacade(UserQueryService userQueryService) {
     this.userQueryService = userQueryService;
+  }
+
+  /** Key of {@link #countAccounts()} under which the suspended accounts are counted. */
+  public static final String SUSPENDED_ACCOUNTS = "SUSPENDED";
+
+  /**
+   * Counts the platform's accounts, for the administrator.
+   *
+   * @return the number of accounts of each role name, and of suspended accounts under
+   *         {@link #SUSPENDED_ACCOUNTS}
+   */
+  public Map<String, Long> countAccounts() {
+    var users = userQueryService.handle(new GetAllUsersQuery());
+    var counts = new HashMap<String, Long>();
+    users.forEach(user -> counts.merge(user.getRoleName(), 1L, Long::sum));
+    counts.put(SUSPENDED_ACCOUNTS, users.stream().filter(User::isDisabled).count());
+    return Map.copyOf(counts);
   }
 
   /**

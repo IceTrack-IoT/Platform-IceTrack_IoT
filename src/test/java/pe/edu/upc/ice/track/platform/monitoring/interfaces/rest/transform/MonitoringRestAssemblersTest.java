@@ -272,7 +272,8 @@ class MonitoringRestAssemblersTest {
     @DisplayName("TelemetryBucketResourceFromValueAssembler.toResourceFromValue(bucket) -> maps every aggregate (AAA)")
     void mapsBucket() {
       // Arrange
-      var bucket = new TelemetryBucket(T0, T0.plusSeconds(300), 3.0, 7.0, 5.0, 60.0, 80, 4, true, 42L, T0.plusSeconds(299));
+      var bucket = new TelemetryBucket(T0, T0.plusSeconds(300), 3.0, 7.0, 5.0, 60.0, 80, 4, true, 42L, T0.plusSeconds(299),
+          41.0);
 
       // Act
       var resource = TelemetryBucketResourceFromValueAssembler.toResourceFromValue(bucket);
@@ -289,6 +290,7 @@ class MonitoringRestAssemblersTest {
       assertThat(resource.underMaintenance()).isTrue();
       assertThat(resource.doorOpenSeconds()).isEqualTo(42L);
       assertThat(resource.lastReceivedAt()).isEqualTo(T0.plusSeconds(299));
+      assertThat(resource.maxLightLevel()).isEqualTo(41.0);
     }
 
     @Test
@@ -424,7 +426,7 @@ class MonitoringRestAssemblersTest {
     void mapsReadingRecordedEvent() {
       // Arrange
       var event = new ReadingRecordedEvent(READING_UID, EQUIPMENT_ID, DEVICE_ID, 4.0, 6.0, 5.0, 55.0, 40,
-          T0, T0.plusSeconds(2), true);
+          T0, T0.plusSeconds(2), true, 41.0);
 
       // Act
       var resource = TelemetryStreamResourceFromEventAssembler.toResourceFromEvent(event);
@@ -442,13 +444,14 @@ class MonitoringRestAssemblersTest {
       assertThat(resource.recordedAt()).isEqualTo(T0);
       assertThat(resource.receivedAt()).isEqualTo(T0.plusSeconds(2));
       assertThat(resource.underMaintenance()).isTrue();
+      assertThat(resource.lightLevelMax()).isEqualTo(41.0);
     }
 
     @Test
     @DisplayName("TelemetryStreamResourceFromEventAssembler.toResourceFromEvent(ReadingRecordedEvent without uid) -> null uid (AAA)")
     void mapsReadingWithoutUid() {
       // Arrange
-      var event = new ReadingRecordedEvent(null, EQUIPMENT_ID, DEVICE_ID, 4.0, 6.0, 5.0, 55.0, 40, T0, T0, false);
+      var event = new ReadingRecordedEvent(null, EQUIPMENT_ID, DEVICE_ID, 4.0, 6.0, 5.0, 55.0, 40, T0, T0, false, null);
 
       // Act
       var resource = TelemetryStreamResourceFromEventAssembler.toResourceFromEvent(event);

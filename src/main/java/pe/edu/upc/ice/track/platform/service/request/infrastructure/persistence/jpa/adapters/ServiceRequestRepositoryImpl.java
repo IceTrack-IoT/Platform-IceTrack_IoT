@@ -100,6 +100,12 @@ public class ServiceRequestRepositoryImpl implements ServiceRequestRepository {
 
   // inherited javadoc
   @Override
+  public ServiceRequestPage findPlatformPage(ServiceRequestFilter filter, int page, int size) {
+    return findPage(ServiceRequestPersistenceSpecifications.platformWide(filter), page, size);
+  }
+
+  // inherited javadoc
+  @Override
   public ServiceRequestPage findPageByTechnicianId(
       TechnicianProfileId technicianId, ServiceRequestFilter filter, int page, int size) {
     if (technicianId == null) {

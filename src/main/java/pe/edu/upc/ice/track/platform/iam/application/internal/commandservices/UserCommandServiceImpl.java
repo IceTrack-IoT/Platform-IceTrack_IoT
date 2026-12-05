@@ -349,6 +349,10 @@ public class UserCommandServiceImpl implements UserCommandService {
     // Checked before rotating as well: a rejected refresh leaves the presented token usable on the
     // channel it belongs to. Tokens issued before the channel was recorded take the role's channel.
     var sessionChannel = refreshToken.getChannel() != null ? refreshToken.getChannel() : ClientChannel.requiredFor(user);
+    if (user.isDisabled()) {
+      log.info("Refresh of a session of suspended user {} rejected", user.getId());
+      return Result.failure(AuthenticationErrors.accountDisabled());
+    }
     var statedChannelDiffers = command.channel() != null && command.channel() != sessionChannel;
     if (statedChannelDiffers || !sessionChannel.admits(user)) {
       log.info("Refresh of a {} session of user {} rejected: role-channel mismatch", sessionChannel, user.getId());
@@ -430,13 +434,18 @@ public class UserCommandServiceImpl implements UserCommandService {
   }
 
   /**
-   * Opens the session only when the account's role is the one the channel admits.
+   * Opens the session only when the account is not suspended and the channel admits its role.
    *
    * @param user    the authenticated account
    * @param channel the client application the request comes from
-   * @return the account, or {@code ROLE_CHANNEL_MISMATCH} naming the application it must use
+   * @return the account, {@code ACCOUNT_DISABLED} for a suspended account, or {@code ROLE_CHANNEL_MISMATCH}
+   *         naming the application it must use
    */
   private static Result<User, ApplicationError> enforceChannel(User user, ClientChannel channel) {
+    if (user.isDisabled()) {
+      log.info("Sign-in of suspended user {} rejected", user.getId());
+      return Result.failure(AuthenticationErrors.accountDisabled());
+    }
     if (channel.admits(user)) {
       return Result.success(user);
     }

@@ -13,7 +13,7 @@ import java.time.Instant;
     example = "{\"bucket_start\": \"2026-11-09T14:00:00Z\", \"bucket_end\": \"2026-11-09T15:00:00Z\", "
         + "\"min_temperature\": 3.1, \"max_temperature\": 5.4, \"avg_temperature\": 4.2, \"avg_humidity\": 61.5, "
         + "\"sample_count\": 360, \"batch_count\": 60, \"under_maintenance\": false, \"door_open_seconds\": 42, "
-        + "\"last_received_at\": \"2026-11-09T14:59:58Z\"}")
+        + "\"last_received_at\": \"2026-11-09T14:59:58Z\", \"max_light_level\": 41.0}")
 public record TelemetryBucketResource(
     @Schema(description = "Inclusive start of the bucket", example = "2026-11-09T14:00:00Z")
     Instant bucketStart,
@@ -47,6 +47,10 @@ public record TelemetryBucketResource(
     Long doorOpenSeconds,
 
     @Schema(description = "Latest server arrival time in the bucket", example = "2026-11-09T14:59:58Z")
-    Instant lastReceivedAt
+    Instant lastReceivedAt,
+
+    @Schema(description = "Highest light level inside the unit, 0 to 100 %; null when no batch reported it",
+        example = "41.0", nullable = true)
+    Double maxLightLevel
 ) {
 }

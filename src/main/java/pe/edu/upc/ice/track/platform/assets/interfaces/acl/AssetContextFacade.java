@@ -414,6 +414,42 @@ public class AssetContextFacade {
   }
 
   /**
+   * Lists every unit of the platform with its site and owner, for the administrator.
+   *
+   * @return the units, by ascending identifier
+   */
+  @Transactional(readOnly = true)
+  public List<PlatformEquipment> fetchAllEquipment() {
+    var units = equipmentRepository.findAll();
+    var owners = new HashMap<Long, Long>();
+    siteRepository.findByIds(units.stream().map(Equipment::getSiteId).distinct().toList())
+        .forEach(site -> owners.put(site.getSiteId(), site.getOwnerId()));
+    return units.stream()
+        .map(unit -> new PlatformEquipment(
+            unit.getEquipmentId(),
+            unit.getName(),
+            unit.getEquipmentType() == null ? null : unit.getEquipmentType().name(),
+            unit.getStatus() == null ? null : unit.getStatus().name(),
+            unit.isOnline(),
+            unit.getSiteId(),
+            unit.getSiteName(),
+            owners.get(unit.getSiteId()),
+            unit.getLastReadingAt(),
+            unit.getLastKnownTemperature(),
+            unit.getTemperatureThreshold() == null ? null : unit.getTemperatureThreshold().minCelsius(),
+            unit.getTemperatureThreshold() == null ? null : unit.getTemperatureThreshold().maxCelsius()))
+        .toList();
+  }
+
+  /**
+   * @return how many sites the platform holds, for the administrator
+   */
+  @Transactional(readOnly = true)
+  public long countAllSites() {
+    return siteRepository.countAll();
+  }
+
+  /**
    * Loads a unit whatever its owner, which is what a cross-context caller needs: these callers are
    * asking about equipment they legitimately serve, not about one of their own.
    *

@@ -21,6 +21,12 @@ public final class RoleAuthorities {
   public static final String ROLE_TECHNICIAN = "TECHNICIAN_ROLE";
 
   /**
+   * Authority granted to the platform operator's account, which supervises every owner, technician,
+   * unit and request and may suspend accounts. It is created from configuration, never registered.
+   */
+  public static final String ROLE_ADMIN = "ADMIN_ROLE";
+
+  /**
    * Authority granted to a paired IoT board authenticated by its API key on the edge routes. No
    * user account ever holds it, and the user (JWT) filter chain never grants it.
    */

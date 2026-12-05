@@ -131,7 +131,7 @@ class MonitoringContextFacadeTest {
   @Test
   @DisplayName("fetchOfflineSilenceSeconds(ids) -> own policy where stored, default for the rest (AAA)")
   void offlineSilencePerEquipment() {
-    // Arrange: own policy tolerates 4 windows (240 s); the built-in default 3 windows (180 s)
+    // Arrange: own policy tolerates 4 windows (40 s); the built-in default 3 windows (30 s)
     when(alertPolicyRepository.findByEquipmentIdIn(Set.of(EQUIPMENT_ID, OTHER_EQUIPMENT_ID)))
         .thenReturn(List.of(persistedEquipmentPolicy()));
     when(alertPolicyRepository.findDefaultPolicy()).thenReturn(Optional.empty());
@@ -140,7 +140,7 @@ class MonitoringContextFacadeTest {
     var silence = facade.fetchOfflineSilenceSeconds(Arrays.asList(EQUIPMENT_ID, OTHER_EQUIPMENT_ID, null));
 
     // Assert
-    assertThat(silence).containsEntry(EQUIPMENT_ID, 240L).containsEntry(OTHER_EQUIPMENT_ID, 180L).hasSize(2);
+    assertThat(silence).containsEntry(EQUIPMENT_ID, 40L).containsEntry(OTHER_EQUIPMENT_ID, 30L).hasSize(2);
   }
 
   @Test
@@ -154,7 +154,7 @@ class MonitoringContextFacadeTest {
     var silence = facade.fetchOfflineSilenceSeconds(List.of(EQUIPMENT_ID));
 
     // Assert
-    assertThat(silence).containsOnly(java.util.Map.entry(EQUIPMENT_ID, 240L));
+    assertThat(silence).containsOnly(java.util.Map.entry(EQUIPMENT_ID, 40L));
     verify(alertPolicyRepository, never()).findDefaultPolicy();
   }
 

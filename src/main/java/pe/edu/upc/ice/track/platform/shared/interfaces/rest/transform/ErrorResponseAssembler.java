@@ -161,7 +161,7 @@ public final class ErrorResponseAssembler {
       case String s when s.endsWith("_NOT_FOUND") -> HttpStatus.NOT_FOUND;
       case "BUSINESS_RULE_VIOLATION", "ADDRESS_OUT_OF_COVERAGE", "ADDRESS_NOT_VERIFIED" -> HttpStatusCode.valueOf(422);
       case "UNAUTHORIZED", "BAD_CREDENTIALS", "INVALID_TOKEN" -> HttpStatus.UNAUTHORIZED;
-      case "ACCESS_DENIED", "ROLE_CHANNEL_MISMATCH" -> HttpStatus.FORBIDDEN;
+      case "ACCESS_DENIED", "ROLE_CHANNEL_MISMATCH", "ACCOUNT_DISABLED" -> HttpStatus.FORBIDDEN;
       case "TOO_MANY_REQUESTS" -> HttpStatus.TOO_MANY_REQUESTS;
       case "GEOCODING_UNAVAILABLE" -> HttpStatus.SERVICE_UNAVAILABLE;
       case String s when s.endsWith("_CONFLICT") -> HttpStatus.CONFLICT;

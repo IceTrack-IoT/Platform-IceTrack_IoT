@@ -197,4 +197,22 @@ class UserTest {
     assertThat(user.getRoleName()).isEqualTo("OWNER_ROLE");
     assertThat(user.getProviderName()).isEqualTo("GOOGLE");
   }
+
+  @Test
+  @DisplayName("disable() and enable() -> suspend an owner and lift it; the administrator cannot be suspended (AAA)")
+  void suspension() {
+    // Arrange
+    var owner = localOwner();
+    var admin = localAdmin();
+
+    // Act
+    owner.disable();
+
+    // Assert
+    assertThat(owner.isDisabled()).isTrue();
+    owner.enable();
+    assertThat(owner.isDisabled()).isFalse();
+    assertThrows(IllegalStateException.class, admin::disable);
+    assertThat(admin.isDisabled()).isFalse();
+  }
 }

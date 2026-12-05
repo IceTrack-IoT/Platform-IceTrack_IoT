@@ -18,7 +18,8 @@ public enum EdgeEventTypeResource {
   DOOR_OPENED,
   DOOR_OPEN_LIMIT_EXCEEDED,
   DOOR_CLOSED,
-  MAINTENANCE_BUTTON_LIMIT_REACHED;
+  MAINTENANCE_BUTTON_LIMIT_REACHED,
+  DEVICE_LINK_LOST;
 
   /**
    * @return the matching {@link EdgeEventType}

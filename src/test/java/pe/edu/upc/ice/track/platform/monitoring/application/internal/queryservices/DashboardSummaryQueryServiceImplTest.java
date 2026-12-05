@@ -70,7 +70,7 @@ class DashboardSummaryQueryServiceImplTest {
     // Arrange
     var now = Instant.now();
     var reporting = new MonitoredEquipment(EQUIPMENT_ID, "ONLINE", now.minusSeconds(10));
-    var withOwnPolicy = new MonitoredEquipment(OTHER_EQUIPMENT_ID, "ONLINE", now.minusSeconds(200));
+    var withOwnPolicy = new MonitoredEquipment(OTHER_EQUIPMENT_ID, "ONLINE", now.minusSeconds(35));
     var silent = new MonitoredEquipment(SILENT_ID, "OFFLINE", now.minus(Duration.ofHours(1)));
     var neverReported = new MonitoredEquipment(NEVER_REPORTED_ID, "OFFLINE", null);
     var equipment = List.of(reporting, withOwnPolicy, silent, neverReported);

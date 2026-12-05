@@ -57,7 +57,12 @@ public class BearerAuthorizationRequestFilter extends OncePerRequestFilter {
         if (tokenService.validateToken(token)) {
           String username = tokenService.getUsernameFromToken(token);
           var userDetails = userDetailsService.loadUserByUsername(username);
-          SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationTokenBuilder.build(userDetails, request));
+          if (userDetails.isEnabled()) {
+            SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationTokenBuilder.build(userDetails, request));
+          } else {
+            // A suspended account loses the access tokens it already holds, not only new sign-ins
+            log.debug("Bearer token of a suspended account rejected for {} {}", request.getMethod(), request.getRequestURI());
+          }
         } else {
           log.debug("Bearer token rejected for {} {}", request.getMethod(), request.getRequestURI());
         }

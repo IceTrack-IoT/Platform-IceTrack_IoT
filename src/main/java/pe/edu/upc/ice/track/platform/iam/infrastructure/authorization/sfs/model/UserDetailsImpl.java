@@ -35,13 +35,25 @@ public class UserDetailsImpl implements UserDetails {
    * @param authorities The authorities.
    */
   public UserDetailsImpl(String username, String password, Collection<? extends GrantedAuthority> authorities) {
+    this(username, password, authorities, true);
+  }
+
+  /**
+   * This constructor initializes the UserDetailsImpl object of an account that may be suspended.
+   * @param username The username.
+   * @param password The password.
+   * @param authorities The authorities.
+   * @param enabled False while the administrator keeps the account suspended.
+   */
+  public UserDetailsImpl(String username, String password, Collection<? extends GrantedAuthority> authorities,
+                         boolean enabled) {
     this.username = username;
     this.password = password;
     this.authorities = authorities;
     this.accountNonExpired = true;
     this.accountNonLocked = true;
     this.credentialsNonExpired = true;
-    this.enabled = true;
+    this.enabled = enabled;
   }
 
   /**
@@ -54,7 +66,8 @@ public class UserDetailsImpl implements UserDetails {
     return new UserDetailsImpl(
         user.getUsername(),
         user.getPassword(),
-        authorities);
+        authorities,
+        !user.isDisabled());
   }
 
 }

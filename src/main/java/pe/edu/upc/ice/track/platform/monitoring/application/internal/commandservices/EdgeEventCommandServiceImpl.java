@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import pe.edu.upc.ice.track.platform.monitoring.application.commandservices.EdgeEventCommandService;
+import pe.edu.upc.ice.track.platform.monitoring.application.internal.outboundservices.acl.ExternalAssetManagementService;
 import pe.edu.upc.ice.track.platform.monitoring.application.results.EdgeEventOutcome;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.Alert;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.AlertPolicy;
@@ -45,6 +46,10 @@ import java.time.Instant;
  * <p>Sensor fault and door events open and resolve WARNING alerts of their own type, one active per
  * unit and type. An over-limit door opening inside a maintenance window opens no alert. A rejected
  * button press is stored and announced so the owner learns about the repeated use.</p>
+ *
+ * <p>A board that went quiet while its gateway still reaches the platform is reported as
+ * {@code DEVICE_LINK_LOST}: the unit is marked offline and a {@code DEVICE_OFFLINE} alert opens at once,
+ * without waiting for the scheduled silence detection. The board's next reading resolves it.</p>
  */
 @Service
 @Slf4j
@@ -55,6 +60,7 @@ public class EdgeEventCommandServiceImpl implements EdgeEventCommandService {
   private final AlertPolicyRepository alertPolicyRepository;
   private final SensorReadingRepository sensorReadingRepository;
   private final MaintenanceWindowEventProcessor maintenanceWindowEventProcessor;
+  private final ExternalAssetManagementService externalAssetManagementService;
   private final TransactionTemplate transactionTemplate;
   private final ApplicationEventPublisher eventPublisher;
 
@@ -64,6 +70,7 @@ public class EdgeEventCommandServiceImpl implements EdgeEventCommandService {
       AlertPolicyRepository alertPolicyRepository,
       SensorReadingRepository sensorReadingRepository,
       MaintenanceWindowEventProcessor maintenanceWindowEventProcessor,
+      ExternalAssetManagementService externalAssetManagementService,
       PlatformTransactionManager transactionManager,
       ApplicationEventPublisher eventPublisher) {
     this.edgeEventRepository = edgeEventRepository;
@@ -71,6 +78,7 @@ public class EdgeEventCommandServiceImpl implements EdgeEventCommandService {
     this.alertPolicyRepository = alertPolicyRepository;
     this.sensorReadingRepository = sensorReadingRepository;
     this.maintenanceWindowEventProcessor = maintenanceWindowEventProcessor;
+    this.externalAssetManagementService = externalAssetManagementService;
     this.transactionTemplate = new TransactionTemplate(transactionManager);
     this.eventPublisher = eventPublisher;
   }
@@ -116,7 +124,31 @@ public class EdgeEventCommandServiceImpl implements EdgeEventCommandService {
             new MaintenanceButtonLimitReachedIntegrationEvent(command.equipmentId(), command.occurredAt()));
         yield store(command, EdgeEventResult.EVENT_RECORDED, null, null);
       }
+      case DEVICE_LINK_LOST -> processLinkLost(command);
     };
+  }
+
+  /**
+   * Marks the unit offline and opens its {@code DEVICE_OFFLINE} alert, unless a maintenance window covers
+   * the instant: a board unplugged while it is being worked on is expected to go quiet.
+   *
+   * @param command the event; {@code occurred_at} is when the board went quiet
+   * @return the stored record of the event
+   */
+  private EdgeEvent processLinkLost(RecordEdgeEventCommand command) {
+    var coveringWindow = maintenanceWindowEventProcessor.findCovering(command.equipmentId(), command.occurredAt());
+    if (coveringWindow.isPresent()) {
+      return store(command, EdgeEventResult.SUPPRESSED_BY_MAINTENANCE, null, coveringWindow.get().getId());
+    }
+    externalAssetManagementService.markEquipmentOffline(command.equipmentId());
+    var activeAlert = alertRepository.findOpenAlertByEquipmentIdAndType(command.equipmentId(), AlertType.DEVICE_OFFLINE);
+    if (activeAlert.isPresent()) {
+      return store(command, EdgeEventResult.ALERT_ALREADY_ACTIVE, activeAlert.get().getId(), null);
+    }
+    var saved = alertRepository.save(Alert.raisedForSilence(command.equipmentId(), command.occurredAt()));
+    saved.onRaised();
+    alertRepository.save(saved);
+    return store(command, EdgeEventResult.ALERT_OPENED, saved.getId(), null);
   }
 
   private static AlertType alertTypeOf(EdgeEventType type) {

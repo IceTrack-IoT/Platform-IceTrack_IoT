@@ -42,7 +42,7 @@ class TelemetryStreamEventDispatcherTest {
   private TelemetryStreamEventDispatcher dispatcher;
 
   private static ReadingRecordedEvent readingEvent() {
-    return new ReadingRecordedEvent(READING_UID, EQUIPMENT_ID, DEVICE_ID, 4.0, 6.0, 5.0, 55.0, 40, T0, T0, false);
+    return new ReadingRecordedEvent(READING_UID, EQUIPMENT_ID, DEVICE_ID, 4.0, 6.0, 5.0, 55.0, 40, T0, T0, false, 12.0);
   }
 
   private static AlertStatusChangedEvent alertEvent() {

@@ -18,7 +18,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * for it, which notifies the owner and is pushed to the owner's stream.
  *
  * <p>It runs every {@code monitoring.offline-detection.fixed-delay-ms} (one synchronization window,
- * 60 seconds, by default), so a unit is flagged at most one window after its silence threshold. With
+ * 10 seconds, by default), so a unit is flagged at most one window after its silence threshold. A
+ * gateway whose board goes quiet reports {@code DEVICE_LINK_LOST} sooner; this round covers a gateway
+ * that lost its own internet link. With
  * several instances only one runs each round: the run takes the {@value #TASK_NAME} lease of
  * {@link ScheduledTaskLock} first and is skipped when another instance holds it. The lease lasts
  * {@code monitoring.offline-detection.lock-lease-ms}, shorter than the interval, so the next round can
@@ -44,7 +46,7 @@ public class OfflineDetectionScheduler {
       EquipmentConnectivityCommandService equipmentConnectivityCommandService,
       ScheduledTaskLock scheduledTaskLock,
       @Value("${monitoring.offline-detection.enabled:true}") boolean enabled,
-      @Value("${monitoring.offline-detection.lock-lease-ms:50000}") long leaseMillis) {
+      @Value("${monitoring.offline-detection.lock-lease-ms:8000}") long leaseMillis) {
     if (leaseMillis < 1) {
       throw new IllegalStateException("monitoring.offline-detection.lock-lease-ms must be positive");
     }
@@ -59,7 +61,7 @@ public class OfflineDetectionScheduler {
    * round. A failure is logged and swallowed, so the next round still takes place.
    */
   @Scheduled(
-      fixedDelayString = "${monitoring.offline-detection.fixed-delay-ms:60000}",
+      fixedDelayString = "${monitoring.offline-detection.fixed-delay-ms:10000}",
       initialDelayString = "${monitoring.offline-detection.initial-delay-ms:60000}")
   public void detectOfflineEquipment() {
     if (!enabled) {

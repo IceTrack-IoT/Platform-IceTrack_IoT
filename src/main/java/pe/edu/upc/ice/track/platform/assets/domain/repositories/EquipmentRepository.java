@@ -130,6 +130,13 @@ public interface EquipmentRepository {
   List<Equipment> findOnline();
 
   /**
+   * Find every unit of the platform, whatever its owner, for the administrator.
+   *
+   * @return the units, by ascending identifier, with their site names
+   */
+  List<Equipment> findAll();
+
+  /**
    * Persist a unit, inserting it when it is new and updating it otherwise.
    *
    * @param equipment the unit to persist

@@ -27,6 +27,7 @@ public final class TelemetryBucketResourceFromValueAssembler {
         bucket.batchCount(),
         bucket.underMaintenance(),
         bucket.doorOpenSeconds(),
-        bucket.lastReceivedAt());
+        bucket.lastReceivedAt(),
+        bucket.maxLightLevel());
   }
 }

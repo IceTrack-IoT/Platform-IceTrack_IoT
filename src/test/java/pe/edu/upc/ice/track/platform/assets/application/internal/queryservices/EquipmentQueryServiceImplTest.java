@@ -467,7 +467,7 @@ class EquipmentQueryServiceImplTest {
   }
 
   @Test
-  @DisplayName("handle(GetEquipmentConnectivityQuery) -> falls back to the three minute window for a unit monitoring did not answer for (AAA)")
+  @DisplayName("handle(GetEquipmentConnectivityQuery) -> falls back to the 30-second window for a unit monitoring did not answer for (AAA)")
   void handleConnectivityDefaultWindow() {
     // Arrange
     var unit = AssetsDomainFixtures.equipmentBuilder().lastReceivedAt(Instant.now().minus(Duration.ofMinutes(5))).build();
@@ -477,7 +477,7 @@ class EquipmentQueryServiceImplTest {
     var result = service.handle(new GetEquipmentConnectivityQuery(List.of(unit)));
 
     // Assert
-    assertThat(result.get(EQUIPMENT_ID).silentAfter()).isEqualTo(Duration.ofMinutes(3));
+    assertThat(result.get(EQUIPMENT_ID).silentAfter()).isEqualTo(Duration.ofSeconds(30));
     assertThat(result.get(EQUIPMENT_ID).state()).isEqualTo(ConnectivityState.SILENT);
   }
 

@@ -39,6 +39,13 @@ public class UserPersistenceEntity extends AuditableAbstractPersistenceEntity {
   private String externalId;
 
   /**
+   * Whether the administrator suspended the account. Nullable so the column can be added to a table that
+   * already holds accounts; {@code NULL} reads as not suspended.
+   */
+  @Column(name = "disabled")
+  private Boolean disabled;
+
+  /**
    * The role of the account. Mapped as a mandatory many-to-one rather than a
    * collection so that the schema itself forbids an account with no role or with several roles.
    */

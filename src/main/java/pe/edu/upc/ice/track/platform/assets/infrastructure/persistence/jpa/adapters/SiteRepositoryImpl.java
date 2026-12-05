@@ -60,6 +60,11 @@ public class SiteRepositoryImpl implements SiteRepository {
 
   // inherited javadoc
   @Override
+  public long countAll() {
+    return sitePersistenceRepository.count();
+  }
+
+  @Override
   public List<Site> findByIds(Collection<Long> siteIds) {
     if (siteIds == null || siteIds.isEmpty()) {
       return List.of();

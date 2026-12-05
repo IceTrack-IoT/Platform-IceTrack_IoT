@@ -55,6 +55,16 @@ final class AuthenticationErrors {
   }
 
   /**
+   * @return the failure every sign-in or refresh of a suspended account is answered with
+   */
+  static ApplicationError accountDisabled() {
+    return new ApplicationError(
+        "ACCOUNT_DISABLED",
+        "Account suspended",
+        "This account was suspended by the platform administrator");
+  }
+
+  /**
    * @return the failure telling the caller that the Google identity must be linked explicitly
    */
   static ApplicationError accountLinkRequired() {

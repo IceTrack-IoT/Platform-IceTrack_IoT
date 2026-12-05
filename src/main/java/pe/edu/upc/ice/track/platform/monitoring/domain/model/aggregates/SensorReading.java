@@ -159,7 +159,8 @@ public class SensorReading extends AbstractDomainAggregateRoot<SensorReading> {
         reading.readingUid, reading.equipmentId.equipmentId(), reading.deviceId,
         reading.minTemperature.celsius(), reading.maxTemperature.celsius(), reading.avgTemperature.celsius(),
         reading.humidity.percentage(), reading.sampleCount,
-        reading.recordedAt, reading.receivedAt, reading.underMaintenance));
+        reading.recordedAt, reading.receivedAt, reading.underMaintenance,
+        reading.environment == null ? null : reading.environment.lightLevelMax()));
     return reading;
   }
 

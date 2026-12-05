@@ -8,6 +8,9 @@ import pe.edu.upc.ice.track.platform.profiles.infrastructure.persistence.jpa.ass
 import pe.edu.upc.ice.track.platform.profiles.infrastructure.persistence.jpa.repositories.ProfilePersistenceRepository;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.UserId;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -32,6 +35,16 @@ public class ProfileRepositoryImpl implements ProfileRepository {
   @Override
   public boolean existsByUserId(UserId userId) {
     return userId != null && userId.userId() != null && profilePersistenceRepository.existsByUserId(userId.userId());
+  }
+
+  @Override
+  public List<Profile> findByUserIds(Collection<UserId> userIds) {
+    if (userIds == null || userIds.isEmpty()) return List.of();
+    var ids = userIds.stream().filter(Objects::nonNull).map(UserId::userId).filter(Objects::nonNull).distinct().toList();
+    if (ids.isEmpty()) return List.of();
+    return profilePersistenceRepository.findByUserIdIn(ids).stream()
+        .map(ProfilePersistenceAssembler::toDomainFromPersistence)
+        .toList();
   }
 
   @Override

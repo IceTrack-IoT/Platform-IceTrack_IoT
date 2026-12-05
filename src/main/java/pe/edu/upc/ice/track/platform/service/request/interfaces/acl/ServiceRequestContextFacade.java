@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.edu.upc.ice.track.platform.shared.domain.model.valueobjects.EquipmentId;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.OwnerId;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestEngagement;
+import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestFilter;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceRequestId;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceStatus;
 import pe.edu.upc.ice.track.platform.service.request.domain.model.valueobjects.ServiceType;
@@ -15,6 +16,7 @@ import pe.edu.upc.ice.track.platform.service.request.domain.repositories.Service
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -450,5 +452,34 @@ public class ServiceRequestContextFacade {
 
   private static boolean isValidWindow(Instant from, Instant to) {
     return from != null && to != null && !from.isAfter(to);
+  }
+
+  /**
+   * Lists one page of every request of the platform, newest first, for the administrator.
+   *
+   * @param statuses restrict to these status names; empty or {@code null} for every status, unknown names
+   *                 are ignored
+   * @param page     zero-based page index
+   * @param size     requests per page
+   * @return the page
+   */
+  @Transactional(readOnly = true)
+  public PlatformServiceRequestPage fetchPlatformServiceRequests(Collection<String> statuses, int page, int size) {
+    var wanted = statuses == null ? Set.<ServiceStatus>of() : statuses.stream()
+        .flatMap(name -> Arrays.stream(ServiceStatus.values()).filter(status -> status.name().equals(name)))
+        .collect(Collectors.toSet());
+    var filter = new ServiceRequestFilter(wanted, null, null, Set.of(), Set.of(), null, null, null);
+    var found = serviceRequestRepository.findPlatformPage(filter, page, size);
+    return new PlatformServiceRequestPage(found.content().stream()
+        .map(request -> new PlatformServiceRequest(
+            request.getId().serviceRequestId(),
+            request.getStatus().name(),
+            request.getType().name(),
+            request.getPriority().name(),
+            request.getOwnerId().ownerId(),
+            request.getTechnicianId() == null ? null : request.getTechnicianId().technicianProfileId(),
+            request.getEquipmentId().equipmentId(),
+            request.getCreatedAt()))
+        .toList(), found.totalElements());
   }
 }

@@ -33,8 +33,8 @@ public record EquipmentConnectivityResource(
         example = "2026-11-09T14:51:12Z", nullable = true)
     Instant lastReceivedAt,
 
-    @Schema(description = "Offline window of the unit's alert policy: 60 x missed_sync_windows_for_offline",
-        example = "180")
+    @Schema(description = "Offline window of the unit's alert policy: 10 x missed_sync_windows_for_offline",
+        example = "30")
     long silentAfterSeconds,
 
     @Schema(description = "last_received_at + silent_after_seconds; present only when SILENT",

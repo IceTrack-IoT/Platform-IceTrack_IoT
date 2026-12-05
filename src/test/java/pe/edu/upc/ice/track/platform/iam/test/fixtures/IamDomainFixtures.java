@@ -50,6 +50,18 @@ public final class IamDomainFixtures {
     return new Role(2L, Roles.TECHNICIAN_ROLE);
   }
 
+  public static Role adminRole() {
+    return new Role(3L, Roles.ADMIN_ROLE);
+  }
+
+  public static User localAdmin() {
+    return new User(USER_ID, USERNAME, ENCODED_PASSWORD, adminRole(), AuthProvider.LOCAL, null);
+  }
+
+  public static User suspendedOwner() {
+    return new User(USER_ID, USERNAME, ENCODED_PASSWORD, ownerRole(), AuthProvider.LOCAL, null, true);
+  }
+
   public static ContactDetails contactDetails() {
     return new ContactDetails("999888777", "Av. Lima", "123", "Lima", "15001", "Peru");
   }

@@ -30,6 +30,6 @@ class RoleTest {
   @Test
   @DisplayName("toRoleFromName(String) -> propagates the failure for an unknown name (AAA)")
   void toRoleFromNameRejectsUnknown() {
-    assertThrows(IllegalArgumentException.class, () -> Role.toRoleFromName("admin"));
+    assertThrows(IllegalArgumentException.class, () -> Role.toRoleFromName("operator"));
   }
 }

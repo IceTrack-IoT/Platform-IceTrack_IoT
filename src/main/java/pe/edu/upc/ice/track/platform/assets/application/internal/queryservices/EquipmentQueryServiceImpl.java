@@ -55,8 +55,8 @@ public class EquipmentQueryServiceImpl implements EquipmentQueryService {
 
   private static final String SITE_RESOURCE = "Site";
 
-  /** Offline window used when no policy answered for a unit: three one-minute synchronization windows. */
-  private static final Duration DEFAULT_OFFLINE_SILENCE = Duration.ofMinutes(3);
+  /** Offline window used when no policy answered for a unit: three 10-second synchronization windows. */
+  private static final Duration DEFAULT_OFFLINE_SILENCE = Duration.ofSeconds(30);
 
   private final EquipmentRepository equipmentRepository;
   private final SiteRepository siteRepository;

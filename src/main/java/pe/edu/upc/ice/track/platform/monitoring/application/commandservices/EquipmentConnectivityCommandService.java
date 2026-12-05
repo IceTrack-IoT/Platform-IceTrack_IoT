@@ -6,7 +6,7 @@ import pe.edu.upc.ice.track.platform.monitoring.domain.model.commands.DetectOffl
  * Application service detecting units that stopped reporting.
  *
  * <p>A unit is offline once the platform received no reading from it for the offline window of its
- * alert policy: one synchronization window of 60 seconds times {@code missed_sync_windows_for_offline}.
+ * alert policy: one synchronization window of 10 seconds times {@code missed_sync_windows_for_offline}.
  * The unit is then marked offline in Assets Management and a {@code DEVICE_OFFLINE} alert is raised,
  * which Notifications turns into a notice for the owner. The first reading the unit delivers again
  * resolves the alert and brings the unit back online; that recovery is part of reading ingestion.</p>

@@ -18,6 +18,7 @@ import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.Phone;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.Ruc;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.Speciality;
 import pe.edu.upc.ice.track.platform.profiles.domain.model.valueobjects.StreetAddress;
+import pe.edu.upc.ice.track.platform.profiles.domain.repositories.OwnerProfileRepository;
 import pe.edu.upc.ice.track.platform.profiles.domain.repositories.ProfileRepository;
 import pe.edu.upc.ice.track.platform.profiles.domain.repositories.TechnicianProfileRepository;
 import pe.edu.upc.ice.track.platform.shared.application.result.ApplicationError;
@@ -28,6 +29,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * ACL facade that exposes Profiles bounded context capabilities to other contexts.
@@ -74,16 +76,19 @@ public class ProfilesContextFacade {
   private final TechnicianCommandService technicianCommandService;
   private final ProfileRepository profileRepository;
   private final TechnicianProfileRepository technicianProfileRepository;
+  private final OwnerProfileRepository ownerProfileRepository;
 
   public ProfilesContextFacade(
       OwnerCommandService ownerCommandService,
       TechnicianCommandService technicianCommandService,
       ProfileRepository profileRepository,
-      TechnicianProfileRepository technicianProfileRepository) {
+      TechnicianProfileRepository technicianProfileRepository,
+      OwnerProfileRepository ownerProfileRepository) {
     this.ownerCommandService = ownerCommandService;
     this.technicianCommandService = technicianCommandService;
     this.profileRepository = profileRepository;
     this.technicianProfileRepository = technicianProfileRepository;
+    this.ownerProfileRepository = ownerProfileRepository;
   }
 
   /**
@@ -262,6 +267,42 @@ public class ProfilesContextFacade {
         .forEach(technicianProfileId -> technicianProfileRepository.findById(technicianProfileId)
             .ifPresent(technician -> names.put(technicianProfileId, technician.getFullName().getFullName())));
     return Map.copyOf(names);
+  }
+
+  /**
+   * Fetches the full names of some owner profiles, for the administrator.
+   *
+   * @param ownerProfileIds identifiers of the owner profiles; nulls are ignored
+   * @return the full names of the owners found
+   */
+  @Transactional(readOnly = true)
+  public Map<Long, String> fetchOwnerFullNames(Collection<Long> ownerProfileIds) {
+    if (ownerProfileIds == null || ownerProfileIds.isEmpty()) {
+      return Map.of();
+    }
+    return ownerProfileRepository.findByIds(ownerProfileIds.stream().filter(Objects::nonNull).distinct().toList())
+        .stream()
+        .collect(Collectors.toUnmodifiableMap(
+            OwnerProfile::getUserProfileId, owner -> owner.getFullName().getFullName(), (first, second) -> first));
+  }
+
+  /**
+   * Fetches who holds some platform accounts: the name and email address of each account's profile.
+   *
+   * @param userIds identifiers of the accounts; nulls are ignored
+   * @return the holders by account; an account without a profile, such as the administrator's, is left out
+   */
+  @Transactional(readOnly = true)
+  public Map<Long, AccountHolder> fetchAccountHolders(Collection<Long> userIds) {
+    if (userIds == null || userIds.isEmpty()) {
+      return Map.of();
+    }
+    var ids = userIds.stream().filter(Objects::nonNull).map(UserId::new).collect(Collectors.toSet());
+    return profileRepository.findByUserIds(ids).stream()
+        .collect(Collectors.toUnmodifiableMap(
+            profile -> profile.getUserId().userId(),
+            profile -> new AccountHolder(profile.getFullName().getFullName(), profile.getEmail().address()),
+            (first, second) -> first));
   }
 
   /**

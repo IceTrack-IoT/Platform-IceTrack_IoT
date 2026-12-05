@@ -139,6 +139,32 @@ public class MonitoringContextFacade {
     return alertRepository.findById(alertId).map(alert -> alert.getEquipmentId()).orElse(NO_ALERT);
   }
 
+  /**
+   * Lists the OPEN and ACKNOWLEDGED alerts of some units, for the administrator.
+   *
+   * @param equipmentIds the units; empty lists nothing
+   * @return the active alerts, most recently opened first
+   */
+  @Transactional(readOnly = true)
+  public List<ActiveAlertSummary> fetchActiveAlerts(Collection<Long> equipmentIds) {
+    if (equipmentIds == null || equipmentIds.isEmpty()) {
+      return List.of();
+    }
+    return alertRepository.findByEquipmentIdInAndStatusIn(equipmentIds, ACTIVE_STATUSES).stream()
+        .sorted(Comparator.comparing(
+            (pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.Alert alert) -> alert.getOpenedAt(),
+            Comparator.nullsLast(Comparator.reverseOrder())))
+        .map(alert -> new ActiveAlertSummary(
+            alert.getId(),
+            alert.getEquipmentId(),
+            alert.getType().name(),
+            alert.getSeverity().name(),
+            alert.getStatus().name(),
+            alert.getOpenedAt(),
+            alert.getTriggeringTemperature() == null ? null : alert.getTriggeringTemperature().celsius()))
+        .toList();
+  }
+
   /** @return the number of OPEN or ACKNOWLEDGED alerts currently active for the equipment. */
   public long countOpenAlertsByEquipment(Long equipmentId) {
     if (equipmentId == null) {

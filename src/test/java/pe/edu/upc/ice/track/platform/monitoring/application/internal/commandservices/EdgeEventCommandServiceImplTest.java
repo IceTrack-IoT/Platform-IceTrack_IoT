@@ -9,6 +9,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
+import pe.edu.upc.ice.track.platform.monitoring.application.internal.outboundservices.acl.ExternalAssetManagementService;
 import pe.edu.upc.ice.track.platform.monitoring.application.results.EdgeEventOutcome;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.Alert;
 import pe.edu.upc.ice.track.platform.monitoring.domain.model.aggregates.AlertPolicy;
@@ -45,6 +46,8 @@ class EdgeEventCommandServiceImplTest {
   private SensorReadingRepository sensorReadingRepository;
   @Mock
   private MaintenanceWindowEventProcessor maintenanceWindowEventProcessor;
+  @Mock
+  private ExternalAssetManagementService externalAssetManagementService;
   @Mock
   private PlatformTransactionManager transactionManager;
 
@@ -117,6 +120,67 @@ class EdgeEventCommandServiceImplTest {
 
     // Act & Assert
     assertThatThrownBy(() -> service.handle(excursionNormalizedCommand())).isSameAs(violation);
+  }
+
+  @Test
+  @DisplayName("handle(DEVICE_LINK_LOST) -> unit marked offline and a DEVICE_OFFLINE alert opened at once (AAA)")
+  void linkLostOpensOfflineAlert() {
+    // Arrange
+    givenRepositoriesPersist();
+    when(edgeEventRepository.findByEventUid(EVENT_UID)).thenReturn(Optional.empty());
+    when(maintenanceWindowEventProcessor.findCovering(EQUIPMENT_ID, T0)).thenReturn(Optional.empty());
+    when(alertRepository.findOpenAlertByEquipmentIdAndType(EQUIPMENT_ID, AlertType.DEVICE_OFFLINE))
+        .thenReturn(Optional.empty());
+
+    // Act
+    var outcome = service.handle(linkLostCommand());
+
+    // Assert
+    assertThat(outcome).isInstanceOf(EdgeEventOutcome.Processed.class);
+    verify(externalAssetManagementService).markEquipmentOffline(EQUIPMENT_ID);
+    var captor = ArgumentCaptor.forClass(Alert.class);
+    verify(alertRepository, atLeastOnce()).save(captor.capture());
+    assertThat(captor.getValue().getType()).isEqualTo(AlertType.DEVICE_OFFLINE);
+    var stored = savedEdgeEvent();
+    assertThat(stored.getResult()).isEqualTo(EdgeEventResult.ALERT_OPENED);
+    assertThat(stored.getAlertId()).isEqualTo(ALERT_ID);
+  }
+
+  @Test
+  @DisplayName("handle(DEVICE_LINK_LOST with an open offline alert) -> ALERT_ALREADY_ACTIVE, no second alert (AAA)")
+  void linkLostKeepsOpenOfflineAlert() {
+    // Arrange
+    givenRepositoriesPersist();
+    var open = Alert.raisedForSilence(EQUIPMENT_ID, T0.minusSeconds(60));
+    open.assignId(ALERT_ID);
+    when(edgeEventRepository.findByEventUid(EVENT_UID)).thenReturn(Optional.empty());
+    when(maintenanceWindowEventProcessor.findCovering(EQUIPMENT_ID, T0)).thenReturn(Optional.empty());
+    when(alertRepository.findOpenAlertByEquipmentIdAndType(EQUIPMENT_ID, AlertType.DEVICE_OFFLINE))
+        .thenReturn(Optional.of(open));
+
+    // Act
+    service.handle(linkLostCommand());
+
+    // Assert
+    verify(alertRepository, never()).save(any(Alert.class));
+    assertThat(savedEdgeEvent().getResult()).isEqualTo(EdgeEventResult.ALERT_ALREADY_ACTIVE);
+  }
+
+  @Test
+  @DisplayName("handle(DEVICE_LINK_LOST under maintenance) -> SUPPRESSED_BY_MAINTENANCE, unit not marked offline (AAA)")
+  void linkLostIsSuppressedByMaintenance() {
+    // Arrange
+    givenRepositoriesPersist();
+    when(edgeEventRepository.findByEventUid(EVENT_UID)).thenReturn(Optional.empty());
+    when(maintenanceWindowEventProcessor.findCovering(EQUIPMENT_ID, T0))
+        .thenReturn(Optional.of(persistedButtonWindow()));
+
+    // Act
+    service.handle(linkLostCommand());
+
+    // Assert
+    assertThat(savedEdgeEvent().getResult()).isEqualTo(EdgeEventResult.SUPPRESSED_BY_MAINTENANCE);
+    verifyNoInteractions(externalAssetManagementService, alertRepository);
   }
 
   @Test

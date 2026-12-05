@@ -37,7 +37,8 @@ public final class TelemetryStreamResourceFromEventAssembler {
         event.sampleCount(),
         event.recordedAt(),
         event.receivedAt(),
-        event.underMaintenance());
+        event.underMaintenance(),
+        event.lightLevelMax());
   }
 
   /**

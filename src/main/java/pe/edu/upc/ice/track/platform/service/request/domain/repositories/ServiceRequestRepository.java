@@ -52,6 +52,16 @@ public interface ServiceRequestRepository {
   ServiceRequestPage findPageByOwnerId(OwnerId ownerId, ServiceRequestFilter filter, int page, int size);
 
   /**
+   * Find one page of every request of the platform, newest first, for the administrator.
+   *
+   * @param filter status, unit, site, type, priority, creation-date and alert restrictions
+   * @param page   zero-based page index; not negative
+   * @param size   maximum number of requests the page may hold; strictly positive
+   * @return the requests of that page and the total count
+   */
+  ServiceRequestPage findPlatformPage(ServiceRequestFilter filter, int page, int size);
+
+  /**
    * Find one page of the requests currently assigned to a technician, newest first.
    *
    * @param technicianId the technician; required

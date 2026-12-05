@@ -96,10 +96,10 @@ class AlertPolicyTest {
   }
 
   @Test
-  @DisplayName("offlineSilence() -> one 60 s sync window per tolerated missed window (AAA)")
+  @DisplayName("offlineSilence() -> one 10 s sync window per tolerated missed window (AAA)")
   void offlineSilenceScalesWithWindows() {
-    assertThat(equipmentPolicy().offlineSilence()).isEqualTo(Duration.ofSeconds(240));
-    assertThat(AlertPolicy.platformDefault().offlineSilence()).isEqualTo(Duration.ofSeconds(180));
+    assertThat(equipmentPolicy().offlineSilence()).isEqualTo(Duration.ofSeconds(40));
+    assertThat(AlertPolicy.platformDefault().offlineSilence()).isEqualTo(Duration.ofSeconds(30));
   }
 
   @ParameterizedTest(name = "[{index}] missedWindows={0}")
@@ -116,12 +116,12 @@ class AlertPolicyTest {
   @Test
   @DisplayName("isOfflineSince(Instant, Instant) -> true exactly at the silence threshold and beyond (AAA)")
   void isOfflineAtThreshold() {
-    // Arrange (default policy: 180 s)
+    // Arrange (default policy: 30 s)
     var policy = AlertPolicy.platformDefault();
 
     // Assert
-    assertThat(policy.isOfflineSince(T0, T0.plusSeconds(179))).isFalse();
-    assertThat(policy.isOfflineSince(T0, T0.plusSeconds(180))).isTrue();
+    assertThat(policy.isOfflineSince(T0, T0.plusSeconds(29))).isFalse();
+    assertThat(policy.isOfflineSince(T0, T0.plusSeconds(30))).isTrue();
     assertThat(policy.isOfflineSince(T0, T0.plusSeconds(600))).isTrue();
   }
 

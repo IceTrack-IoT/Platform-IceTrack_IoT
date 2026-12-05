@@ -20,7 +20,8 @@ public final class UserPersistenceAssembler {
         entity.getPassword(),
         RolePersistenceAssembler.toDomainFromPersistence(entity.getRole()),
         entity.getProvider() == null ? AuthProvider.LOCAL : entity.getProvider(),
-        entity.getExternalId());
+        entity.getExternalId(),
+        Boolean.TRUE.equals(entity.getDisabled()));
   }
 
   public static UserPersistenceEntity toPersistenceFromDomain(User user) {
@@ -37,6 +38,7 @@ public final class UserPersistenceAssembler {
     entity.setPassword(user.getPassword() == null ? "" : user.getPassword());
     entity.setProvider(user.getProvider() == null ? AuthProvider.LOCAL : user.getProvider());
     entity.setExternalId(user.getExternalId());
+    entity.setDisabled(user.isDisabled());
     entity.setRole(RolePersistenceAssembler.toPersistenceFromDomain(user.getRole()));
     return entity;
   }

@@ -51,7 +51,8 @@ class ArchitectureTest {
 
   /** Every bounded context, by its package below {@link #ROOT_PACKAGE}. {@code shared} is not one. */
   private static final List<String> BOUNDED_CONTEXTS = List.of(
-      "assets", "device", "iam", "monitoring", "notifications", "profiles", "reporting", "service.request");
+      "administration", "assets", "device", "iam", "monitoring", "notifications", "profiles", "reporting",
+      "service.request");
 
   /** The packages through which a context publishes itself to the others. */
   private static final String[] PUBLISHED_CONTRACTS = {"..interfaces.acl..", "..interfaces.events.."};

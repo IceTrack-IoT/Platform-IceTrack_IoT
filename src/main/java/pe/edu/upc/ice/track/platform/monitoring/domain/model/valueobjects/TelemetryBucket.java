@@ -26,6 +26,8 @@ import java.util.TreeMap;
  * @param underMaintenance whether any aggregated batch was taken under maintenance
  * @param doorOpenSeconds  sum of the seconds the door was open, or {@code null} when no batch reported it
  * @param lastReceivedAt   latest server arrival time among the batches
+ * @param maxLightLevel    highest light level inside the unit, 0 to 100 %, or {@code null} when no batch
+ *                         reported one
  */
 public record TelemetryBucket(
     Instant bucketStart,
@@ -38,7 +40,8 @@ public record TelemetryBucket(
     int batchCount,
     boolean underMaintenance,
     Long doorOpenSeconds,
-    Instant lastReceivedAt) {
+    Instant lastReceivedAt,
+    Double maxLightLevel) {
 
   /**
    * Aggregates reading batches into buckets of a width. Empty buckets are left out, so a gap in the
@@ -76,6 +79,7 @@ public record TelemetryBucket(
     var samples = 0L;
     var underMaintenance = false;
     Long doorOpenSeconds = null;
+    Double maxLightLevel = null;
     Instant lastReceivedAt = null;
     for (var batch : batches) {
       var avg = celsiusOf(batch.getAvgTemperature());
@@ -97,6 +101,10 @@ public record TelemetryBucket(
       if (door != null) {
         doorOpenSeconds = (doorOpenSeconds == null ? 0L : doorOpenSeconds) + door;
       }
+      var light = batch.getEnvironment() == null ? null : batch.getEnvironment().lightLevelMax();
+      if (light != null) {
+        maxLightLevel = maxLightLevel == null ? light : Math.max(maxLightLevel, light);
+      }
       if (batch.getReceivedAt() != null && (lastReceivedAt == null || batch.getReceivedAt().isAfter(lastReceivedAt))) {
         lastReceivedAt = batch.getReceivedAt();
       }
@@ -112,7 +120,8 @@ public record TelemetryBucket(
         batches.size(),
         underMaintenance,
         doorOpenSeconds,
-        lastReceivedAt);
+        lastReceivedAt,
+        maxLightLevel);
   }
 
   private static Double celsiusOf(Temperature temperature) {

@@ -14,7 +14,7 @@ import java.time.Instant;
         + "\"equipment_id\": 21, \"device_id\": 7, \"min_temperature\": 3.3, \"max_temperature\": 4.6, "
         + "\"avg_temperature\": 3.9, \"humidity\": 62.0, \"sample_count\": 6, "
         + "\"recorded_at\": \"2026-09-29T08:30:00Z\", \"received_at\": \"2026-09-29T08:30:02Z\", "
-        + "\"under_maintenance\": false}"
+        + "\"under_maintenance\": false, \"light_level_max\": 41.0}"
 )
 public record ReadingRecordedStreamResource(
     @Schema(description = "Kind of update; always READING_RECORDED for this data",
@@ -53,6 +53,10 @@ public record ReadingRecordedStreamResource(
     Instant receivedAt,
 
     @Schema(description = "Whether a maintenance window covered recorded_at", example = "false")
-    boolean underMaintenance
+    boolean underMaintenance,
+
+    @Schema(description = "Highest light level inside the unit, 0 to 100 %; null when not reported",
+        example = "41.0", nullable = true)
+    Double lightLevelMax
 ) {
 }

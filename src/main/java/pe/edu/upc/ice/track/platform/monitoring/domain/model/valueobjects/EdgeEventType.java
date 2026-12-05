@@ -62,5 +62,13 @@ public enum EdgeEventType {
    * A long press on the hardware button was rejected because the daily limit of button windows was
    * reached. Notifies the owner of the repeated use.
    */
-  MAINTENANCE_BUTTON_LIMIT_REACHED
+  MAINTENANCE_BUTTON_LIMIT_REACHED,
+
+  /**
+   * The board stopped delivering readings to the gateway for the policy's offline window, while the
+   * gateway itself still reaches the platform. Marks the unit offline and opens a WARNING
+   * {@code DEVICE_OFFLINE} alert unless one is already active or a maintenance window covers the
+   * instant. The board's next reading resolves the alert.
+   */
+  DEVICE_LINK_LOST
 }

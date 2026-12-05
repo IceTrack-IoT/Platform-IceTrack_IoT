@@ -182,6 +182,11 @@ public class EquipmentRepositoryImpl implements EquipmentRepository {
     return toDomainWithSiteNames(equipmentPersistenceRepository.findByOnlineTrueOrderByIdAsc());
   }
 
+  @Override
+  public List<Equipment> findAll() {
+    return toDomainWithSiteNames(equipmentPersistenceRepository.findAllByOrderByIdAsc());
+  }
+
   /**
    * Persists a unit and dispatches whatever domain events the change raised.
    *

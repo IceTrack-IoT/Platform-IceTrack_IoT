@@ -36,6 +36,7 @@ public class User extends AbstractDomainAggregateRoot<User> {
   private final Role role;
   private AuthProvider provider;
   private String externalId;
+  private boolean disabled;
 
   /**
    * Reconstitutes a user aggregate, typically from persistence.
@@ -52,12 +53,30 @@ public class User extends AbstractDomainAggregateRoot<User> {
    * @throws IllegalArgumentException when a required value is missing
    */
   public User(Long id, String username, String password, Role role, AuthProvider provider, String externalId) {
+    this(id, username, password, role, provider, externalId, false);
+  }
+
+  /**
+   * Reconstitutes a user aggregate together with whether the administrator suspended it.
+   *
+   * @param id         the persistence identity, or {@code null} for an account not yet persisted
+   * @param username   the unique username; required
+   * @param password   the encoded password; {@code null} is stored as the federated placeholder
+   * @param role       the definitive role; required
+   * @param provider   the identity provider; {@code null} defaults to {@link AuthProvider#LOCAL}
+   * @param externalId the identifier at the external provider, {@code null} for local accounts
+   * @param disabled   {@code true} when the account is suspended
+   * @throws IllegalArgumentException when a required value is missing
+   */
+  public User(Long id, String username, String password, Role role, AuthProvider provider, String externalId,
+              boolean disabled) {
     this.id = id;
     this.username = requireText(username, "username");
     this.password = password == null ? NO_LOCAL_PASSWORD : password;
     this.role = requireDefinitiveRole(role);
     this.provider = provider == null ? AuthProvider.LOCAL : provider;
     this.externalId = externalId;
+    this.disabled = disabled;
   }
 
   /**
@@ -90,6 +109,32 @@ public class User extends AbstractDomainAggregateRoot<User> {
    */
   public static User registeredWithGoogle(String username, String googleSub, Role role) {
     return new User(null, username, NO_LOCAL_PASSWORD, role, AuthProvider.GOOGLE, requireText(googleSub, "googleSub"));
+  }
+
+  /**
+   * Suspends the account: it can no longer sign in, refresh a session or use an access token it
+   * already holds. Its data is kept.
+   *
+   * @throws IllegalStateException for the administrator's own account, which keeps the platform
+   *                               manageable
+   */
+  public void disable() {
+    if (hasRole(Roles.ADMIN_ROLE)) {
+      throw new IllegalStateException("The administrator account cannot be suspended");
+    }
+    this.disabled = true;
+  }
+
+  /** Lifts a suspension: the account may sign in again. */
+  public void enable() {
+    this.disabled = false;
+  }
+
+  /**
+   * @return {@code true} while the administrator keeps the account suspended
+   */
+  public boolean isDisabled() {
+    return disabled;
   }
 
   public void changePassword(String newPassword) {
@@ -161,7 +206,8 @@ public class User extends AbstractDomainAggregateRoot<User> {
 
   private static Role requireDefinitiveRole(Role role) {
     if (role == null || role.getName() == null) {
-      throw new IllegalArgumentException("A user must be created with exactly one role: OWNER_ROLE or TECHNICIAN_ROLE");
+      throw new IllegalArgumentException(
+          "A user must be created with exactly one role: OWNER_ROLE, TECHNICIAN_ROLE or ADMIN_ROLE");
     }
     return role;
   }

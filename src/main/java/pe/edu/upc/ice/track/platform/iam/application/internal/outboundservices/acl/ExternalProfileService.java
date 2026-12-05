@@ -4,7 +4,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import pe.edu.upc.ice.track.platform.profiles.interfaces.acl.ProfilesContextFacade;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Outbound service through which the IAM bounded context provisions the profile of an account it
@@ -110,5 +113,26 @@ public class ExternalProfileService {
   public Optional<Long> fetchUserIdByEmail(String email) {
     var userId = profilesContextFacade.fetchUserIdByEmail(email);
     return userId == null || userId == 0L ? Optional.empty() : Optional.of(userId);
+  }
+
+  /**
+   * Fetches the name and email address of the holders of some accounts.
+   *
+   * @param userIds identifiers of the accounts
+   * @return the holders by account; an account without a profile is left out
+   */
+  public Map<Long, Holder> fetchHolders(Collection<Long> userIds) {
+    return profilesContextFacade.fetchAccountHolders(userIds).entrySet().stream()
+        .collect(Collectors.toUnmodifiableMap(
+            Map.Entry::getKey, entry -> new Holder(entry.getValue().fullName(), entry.getValue().email())));
+  }
+
+  /**
+   * The person behind an account, in this context's terms.
+   *
+   * @param fullName the name on the profile
+   * @param email    the email address on the profile
+   */
+  public record Holder(String fullName, String email) {
   }
 }

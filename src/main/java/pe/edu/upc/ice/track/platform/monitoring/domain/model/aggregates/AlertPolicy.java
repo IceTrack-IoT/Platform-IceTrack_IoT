@@ -41,9 +41,10 @@ public class AlertPolicy extends AbstractDomainAggregateRoot<AlertPolicy> {
 
   /**
    * Length of one synchronization window: a monitored unit's gateway delivers at least one reading
-   * batch per window.
+   * batch per window. It matches the board's reading interval, so the default of three missed windows
+   * flags a silent unit in about 30 seconds.
    */
-  public static final Duration SYNC_WINDOW = Duration.ofSeconds(60);
+  public static final Duration SYNC_WINDOW = Duration.ofSeconds(10);
 
   private Long id;
   private EquipmentId equipmentId;

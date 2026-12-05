@@ -31,15 +31,16 @@ class RoleCommandServiceImplTest {
     // Arrange
     when(roleRepository.existsByName(Roles.OWNER_ROLE)).thenReturn(false);
     doReturn(false).when(roleRepository).existsByName(Roles.TECHNICIAN_ROLE);
+    doReturn(false).when(roleRepository).existsByName(Roles.ADMIN_ROLE);
 
     // Act
     service.handle(new SeedRolesCommand());
 
     // Assert
     var captor = ArgumentCaptor.forClass(Role.class);
-    verify(roleRepository, times(2)).save(captor.capture());
+    verify(roleRepository, times(3)).save(captor.capture());
     assertThat(captor.getAllValues()).extracting(Role::getName)
-        .containsExactlyInAnyOrder(Roles.OWNER_ROLE, Roles.TECHNICIAN_ROLE);
+        .containsExactlyInAnyOrder(Roles.OWNER_ROLE, Roles.TECHNICIAN_ROLE, Roles.ADMIN_ROLE);
     verifyNoMoreInteractions(roleRepository);
   }
 
@@ -49,6 +50,7 @@ class RoleCommandServiceImplTest {
     // Arrange
     when(roleRepository.existsByName(Roles.OWNER_ROLE)).thenReturn(true);
     doReturn(false).when(roleRepository).existsByName(Roles.TECHNICIAN_ROLE);
+    doReturn(true).when(roleRepository).existsByName(Roles.ADMIN_ROLE);
 
     // Act
     service.handle(new SeedRolesCommand());
@@ -65,6 +67,7 @@ class RoleCommandServiceImplTest {
     // Arrange
     when(roleRepository.existsByName(Roles.OWNER_ROLE)).thenReturn(true);
     doReturn(true).when(roleRepository).existsByName(Roles.TECHNICIAN_ROLE);
+    doReturn(true).when(roleRepository).existsByName(Roles.ADMIN_ROLE);
 
     // Act
     service.handle(new SeedRolesCommand());

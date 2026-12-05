@@ -6,11 +6,14 @@ import java.util.Locale;
  * Enumeration of user roles within the IceTrackPlatform application.
  *
  * <p>An account holds exactly one of these roles, chosen at registration and never changed
- * afterward. There is deliberately no default or provisional role.</p>
+ * afterward. There is deliberately no default or provisional role. {@link #ADMIN_ROLE} is never
+ * chosen at registration: the platform operator's account is created from configuration at
+ * startup.</p>
  */
 public enum Roles {
   OWNER_ROLE,
-  TECHNICIAN_ROLE;
+  TECHNICIAN_ROLE,
+  ADMIN_ROLE;
 
   private static final String ROLE_SUFFIX = "_ROLE";
 
@@ -36,7 +39,7 @@ public enum Roles {
       return valueOf(normalized);
     } catch (IllegalArgumentException exception) {
       throw new IllegalArgumentException(
-          "Unknown role '%s'; expected OWNER_ROLE or TECHNICIAN_ROLE".formatted(name));
+          "Unknown role '%s'; expected OWNER_ROLE, TECHNICIAN_ROLE or ADMIN_ROLE".formatted(name));
     }
   }
 }

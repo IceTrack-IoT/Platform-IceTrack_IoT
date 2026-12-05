@@ -26,6 +26,7 @@ import java.util.UUID;
  * @param recordedAt       when the batch was taken, by the device clock
  * @param receivedAt       when the platform received the batch
  * @param underMaintenance whether a maintenance window covered {@code recordedAt}
+ * @param lightLevelMax    highest light level inside the unit, 0 to 100 %, or {@code null} when not reported
  */
 public record ReadingRecordedEvent(
     UUID readingUid,
@@ -38,5 +39,6 @@ public record ReadingRecordedEvent(
     Integer sampleCount,
     Instant recordedAt,
     Instant receivedAt,
-    boolean underMaintenance) {
+    boolean underMaintenance,
+    Double lightLevelMax) {
 }

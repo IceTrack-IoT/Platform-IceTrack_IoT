@@ -109,6 +109,25 @@ class TelemetryBucketTest {
     var bucket = TelemetryBucket.aggregate(java.util.List.of(batch), TelemetryBucketSize.ONE_HOUR).get(0);
 
     assertThat(bucket.doorOpenSeconds()).isNull();
+    assertThat(bucket.maxLightLevel()).isNull();
+  }
+
+  @Test
+  @DisplayName("aggregate(...) -> the highest light level of the bucket is reported (AAA)")
+  void highestLightLevelReported() {
+    // Arrange
+    var dark = SensorReading.record(UUID.randomUUID(), new EquipmentId(EQUIPMENT_ID), DEVICE_ID, 4.0, 6.0, 5.0, 4.0,
+        6.0, 5.0, 50.0, 10, new EnvironmentObservation(4.0, null, null), START, 1L, false);
+    var open = SensorReading.record(UUID.randomUUID(), new EquipmentId(EQUIPMENT_ID), DEVICE_ID, 4.0, 6.0, 5.0, 4.0,
+        6.0, 5.0, 50.0, 10, new EnvironmentObservation(55.0, null, null), START.plusSeconds(10), 1L, false);
+    var unreported = reading(START.plusSeconds(20), 4.0, 5.0, 6.0, 10, 50.0, null, false);
+
+    // Act
+    var bucket = TelemetryBucket.aggregate(java.util.List.of(dark, open, unreported), TelemetryBucketSize.ONE_HOUR)
+        .get(0);
+
+    // Assert
+    assertThat(bucket.maxLightLevel()).isEqualTo(55.0);
   }
 
   @Test

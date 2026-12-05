@@ -42,15 +42,17 @@ class ValueObjectsTest {
   @DisplayName("Roles.fromName(String) -> rejects an unknown role with a descriptive message (AAA)")
   void fromNameRejectsUnknown() {
     // Act & Assert
-    var ex = assertThrows(IllegalArgumentException.class, () -> Roles.fromName("admin"));
-    assertThat(ex).hasMessage("Unknown role 'admin'; expected OWNER_ROLE or TECHNICIAN_ROLE");
+    var ex = assertThrows(IllegalArgumentException.class, () -> Roles.fromName("operator"));
+    assertThat(ex).hasMessage("Unknown role 'operator'; expected OWNER_ROLE, TECHNICIAN_ROLE or ADMIN_ROLE");
   }
 
   @Test
-  @DisplayName("ClientChannel.getAdmittedRole() -> WEB admits owners and MOBILE admits technicians (AAA)")
+  @DisplayName("ClientChannel.getAdmittedRoles() -> WEB admits owners, MOBILE technicians, both the administrator (AAA)")
   void channelAdmittedRoles() {
-    assertThat(ClientChannel.WEB.getAdmittedRole()).isEqualTo(Roles.OWNER_ROLE);
-    assertThat(ClientChannel.MOBILE.getAdmittedRole()).isEqualTo(Roles.TECHNICIAN_ROLE);
+    assertThat(ClientChannel.WEB.getAdmittedRoles()).containsExactlyInAnyOrder(Roles.OWNER_ROLE, Roles.ADMIN_ROLE);
+    assertThat(ClientChannel.MOBILE.getAdmittedRoles())
+        .containsExactlyInAnyOrder(Roles.TECHNICIAN_ROLE, Roles.ADMIN_ROLE);
+    assertThat(ClientChannel.forRole(Roles.ADMIN_ROLE)).isEqualTo(ClientChannel.WEB);
   }
 
   @Test

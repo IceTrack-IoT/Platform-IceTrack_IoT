@@ -9,8 +9,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ConfigurableApplicationContext;
+import pe.edu.upc.ice.track.platform.iam.application.commandservices.AccountAdministrationCommandService;
 import pe.edu.upc.ice.track.platform.iam.application.commandservices.RoleCommandService;
 import pe.edu.upc.ice.track.platform.iam.application.commandservices.UserCommandService;
+import pe.edu.upc.ice.track.platform.iam.domain.model.commands.ProvisionAdministratorCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.PurgeExpiredRefreshTokensCommand;
 import pe.edu.upc.ice.track.platform.iam.domain.model.commands.SeedRolesCommand;
 
@@ -28,23 +30,29 @@ class EventHandlersTest {
   @Mock
   private UserCommandService userCommandService;
   @Mock
+  private AccountAdministrationCommandService accountAdministrationCommandService;
+  @Mock
   private ConfigurableApplicationContext applicationContext;
 
   private final SpringApplication springApplication = new SpringApplication();
 
   @Test
-  @DisplayName("ApplicationReadyEventHandler.on(ApplicationReadyEvent) -> seeds the roles once (AAA)")
+  @DisplayName("ApplicationReadyEventHandler.on(ApplicationReadyEvent) -> seeds the roles once, then provisions the administrator (AAA)")
   void applicationReadySeedsRoles() {
     // Arrange
     when(applicationContext.getId()).thenReturn("icetrack");
-    var handler = new ApplicationReadyEventHandler(roleCommandService);
+    var handler = new ApplicationReadyEventHandler(
+        roleCommandService, accountAdministrationCommandService, "operator", "a-long-admin-password");
     var event = new ApplicationReadyEvent(springApplication, new String[0], applicationContext, null);
 
     // Act
     handler.on(event);
 
     // Assert
-    verify(roleCommandService, times(1)).handle(any(SeedRolesCommand.class));
+    var order = inOrder(roleCommandService, accountAdministrationCommandService);
+    order.verify(roleCommandService, times(1)).handle(any(SeedRolesCommand.class));
+    order.verify(accountAdministrationCommandService, times(1))
+        .handle(new ProvisionAdministratorCommand("operator", "a-long-admin-password"));
   }
 
   @Test
@@ -53,7 +61,7 @@ class EventHandlersTest {
     // Arrange
     when(applicationContext.getId()).thenReturn("icetrack");
     doThrow(new IllegalStateException("db down")).when(roleCommandService).handle(any(SeedRolesCommand.class));
-    var handler = new ApplicationReadyEventHandler(roleCommandService);
+    var handler = new ApplicationReadyEventHandler(roleCommandService, accountAdministrationCommandService, "", "");
     var event = new ApplicationReadyEvent(springApplication, new String[0], applicationContext, null);
 
     // Act & Assert
