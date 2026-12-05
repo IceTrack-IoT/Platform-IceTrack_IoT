@@ -74,6 +74,27 @@ public class FcmPushGateway implements PushGateway {
     return invalid;
   }
 
+  @Override
+  public boolean sendToTopic(String topic, String title, String body, Map<String, String> data) {
+    var message = Message.builder()
+        .setTopic(topic)
+        .setNotification(Notification.builder().setTitle(title).setBody(body).build())
+        .putAllData(data)
+        .setAndroidConfig(AndroidConfig.builder().setPriority(AndroidConfig.Priority.HIGH).build())
+        .build();
+    try {
+      firebaseMessaging.send(message);
+      return true;
+    } catch (FirebaseMessagingException ex) {
+      log.warn("FCM rejected a push to topic {} ({}, {}): {}",
+          topic, ex.getMessagingErrorCode(), ex.getErrorCode(), ex.getMessage());
+      return false;
+    } catch (Exception ex) {
+      log.error("FCM push to topic {} failed.", topic, ex);
+      return false;
+    }
+  }
+
   /**
    * Tells whether FCM rejected a token for good, so it must be forgotten.
    *

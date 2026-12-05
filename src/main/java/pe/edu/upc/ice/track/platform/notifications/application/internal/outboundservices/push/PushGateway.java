@@ -24,4 +24,19 @@ public interface PushGateway {
    *         which the caller must delete; transient failures are not included
    */
   Set<String> send(Collection<String> tokens, String title, String body, Map<String, String> data);
+
+  /**
+   * Sends one message to every device subscribed to a topic.
+   *
+   * <p>Anyone holding the app's Firebase configuration can subscribe a device to a topic, so a topic
+   * message must never carry personal data: per-recipient notifications always go by token.</p>
+   *
+   * @param topic the topic name, made of letters, digits and {@code -_.~%}
+   * @param title notification title
+   * @param body  notification body
+   * @param data  key/value payload delivered to the app (all values must be non-null strings)
+   * @return {@code true} when the provider accepted the message, {@code false} when it refused it or
+   *         could not be reached
+   */
+  boolean sendToTopic(String topic, String title, String body, Map<String, String> data);
 }

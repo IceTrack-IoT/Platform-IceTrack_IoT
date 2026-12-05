@@ -22,4 +22,11 @@ class NoOpPushGatewayTest {
     // Assert
     assertThat(result).isEmpty();
   }
+
+  @Test
+  @DisplayName("sendToTopic(topic, title, body, data) -> reports the message as accepted (AAA)")
+  void sendToTopicAccepts() {
+    // Act & Assert
+    assertThat(new NoOpPushGateway().sendToTopic("role_technician_role", "title", "body", Map.of())).isTrue();
+  }
 }

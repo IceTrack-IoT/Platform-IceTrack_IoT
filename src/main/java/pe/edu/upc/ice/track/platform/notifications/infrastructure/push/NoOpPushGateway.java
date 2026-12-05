@@ -20,4 +20,10 @@ public class NoOpPushGateway implements PushGateway {
     log.debug("Push provider disabled; skipped push to {} device(s): {}", tokens.size(), body);
     return Set.of();
   }
+
+  @Override
+  public boolean sendToTopic(String topic, String title, String body, Map<String, String> data) {
+    log.debug("Push provider disabled; skipped push to topic {}: {}", topic, body);
+    return true;
+  }
 }

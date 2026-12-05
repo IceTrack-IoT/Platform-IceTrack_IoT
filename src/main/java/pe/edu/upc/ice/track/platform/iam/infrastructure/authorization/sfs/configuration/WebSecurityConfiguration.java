@@ -185,6 +185,9 @@ public class WebSecurityConfiguration {
             // The telemetry stream is opened by a browser EventSource, which cannot send a bearer
             // token: its single-use stream ticket, checked by the controller, is its credential.
             .requestMatchers(HttpMethod.GET, TELEMETRY_STREAM_PATH).permitAll()
+            // Broadcasts to the technicians come from the platform operator, who has no account: the
+            // operator key, checked by the controller, is its credential.
+            .requestMatchers(HttpMethod.POST, "/api/v1/notifications/technician-broadcasts").permitAll()
             .anyRequest().authenticated());
     http.authenticationProvider(authenticationProvider());
     http.addFilterBefore(signInRateLimitFilter(), UsernamePasswordAuthenticationFilter.class);
