@@ -8,6 +8,7 @@ import pe.edu.upc.ice.track.platform.notifications.application.commandservices.N
 import pe.edu.upc.ice.track.platform.notifications.application.internal.messages.NotificationMessageComposer;
 import pe.edu.upc.ice.track.platform.notifications.application.internal.outboundservices.acl.ExternalAssetManagementServiceForNotifications;
 import pe.edu.upc.ice.track.platform.notifications.application.internal.outboundservices.acl.ExternalProfilesServiceForNotifications;
+import pe.edu.upc.ice.track.platform.notifications.application.internal.outboundservices.acl.ExternalServiceRequestServiceForNotifications;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.aggregates.Notification;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.CreateNotificationCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.DismissNotificationCommand;
@@ -56,17 +57,20 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
   private final ApplicationEventPublisher eventPublisher;
   private final ExternalAssetManagementServiceForNotifications externalAssetManagementService;
   private final ExternalProfilesServiceForNotifications externalProfilesService;
+  private final ExternalServiceRequestServiceForNotifications externalServiceRequestService;
   private final NotificationMessageComposer messageComposer;
 
   public NotificationCommandServiceImpl(NotificationRepository notificationRepository,
                                         ApplicationEventPublisher eventPublisher,
                                         ExternalAssetManagementServiceForNotifications externalAssetManagementService,
                                         ExternalProfilesServiceForNotifications externalProfilesService,
+                                        ExternalServiceRequestServiceForNotifications externalServiceRequestService,
                                         NotificationMessageComposer messageComposer) {
     this.notificationRepository = notificationRepository;
     this.eventPublisher = eventPublisher;
     this.externalAssetManagementService = externalAssetManagementService;
     this.externalProfilesService = externalProfilesService;
+    this.externalServiceRequestService = externalServiceRequestService;
     this.messageComposer = messageComposer;
   }
 
@@ -134,10 +138,14 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
   }
 
   /**
-   * Resolves the owner of the unit the alert was raised on and notifies them.
+   * Resolves the owner of the unit the alert was raised on and notifies them. A critical alert also
+   * notifies, with the same message, every technician with a request on the unit still assigned to
+   * them ({@code PENDING}, {@code ACCEPTED} or {@code IN_PROGRESS}), so they can respond in the field.
    *
    * <p>When the unit or its site no longer exists there is nobody to notify: a warning is logged,
    * so the dropped alert stays traceable, and nothing is created.</p>
+   *
+   * @return the owner's notification
    */
   @Override
   public Optional<Notification> handle(NotifyAlertRaisedCommand command) {
@@ -149,17 +157,35 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
       return Optional.empty();
     }
     var equipmentName = externalAssetManagementService.fetchEquipmentName(equipmentId).orElse(null);
+    var siteName = externalAssetManagementService.fetchEquipmentSiteName(equipmentId).orElse(null);
     var breach = command.type() == NotificationType.TEMPERATURE_EXCURSION ? breachedLimit(command) : null;
-    return Optional.of(handle(new CreateNotificationCommand(
-        recipientUserId.get(),
-        command.equipmentId(),
-        null,
-        command.alertId(),
-        buildAlertMessage(command, equipmentName, breach),
-        command.type(),
-        command.severity(),
-        null,
-        alertTemplate(command, equipmentName, breach))));
+    var message = buildAlertMessage(command, alertUnitLabel(equipmentId, equipmentName, siteName), breach);
+    var template = alertTemplate(command, equipmentName, siteName, breach);
+    var ownerNotification = handle(new CreateNotificationCommand(
+        recipientUserId.get(), command.equipmentId(), null, command.alertId(), message,
+        command.type(), command.severity(), null, template));
+    if (command.severity() == NotificationSeverity.CRITICAL) {
+      externalServiceRequestService.fetchTechniciansWorkingOn(equipmentId).stream()
+          .distinct()
+          .forEach(technicianProfileId -> handle(new CreateNotificationCommand(
+              technicianProfileId, command.equipmentId(), null, command.alertId(), message,
+              command.type(), command.severity(), null, template)));
+    }
+    return Optional.of(ownerNotification);
+  }
+
+  /**
+   * Names the unit of an alert in its message, with its site when known, so a technician in the field
+   * knows where to go.
+   *
+   * @param equipmentId   the unit
+   * @param equipmentName its name, or {@code null} when unknown
+   * @param siteName      the name of its site, or {@code null} when unknown
+   * @return the label
+   */
+  private static String alertUnitLabel(Long equipmentId, String equipmentName, String siteName) {
+    var unit = equipmentName == null ? "Equipment %d".formatted(equipmentId) : equipmentName;
+    return siteName == null || siteName.isBlank() ? unit : "%s (%s)".formatted(unit, siteName);
   }
 
   /**
@@ -190,15 +216,18 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
    *
    * @param command       the alert command
    * @param equipmentName the unit's name, or {@code null} when unknown
+   * @param siteName      the name of the unit's site, or {@code null} when unknown
    * @param breach        the limit an excursion crossed, or {@code null}
    * @return the template
    */
-  private static MessageTemplate alertTemplate(NotifyAlertRaisedCommand command, String equipmentName, BreachedLimit breach) {
+  private static MessageTemplate alertTemplate(NotifyAlertRaisedCommand command, String equipmentName,
+                                               String siteName, BreachedLimit breach) {
     var equipmentId = command.equipmentId().equipmentId();
     return switch (command.type()) {
       case TEMPERATURE_EXCURSION -> MessageTemplate.of(MessageTemplate.ALERT_TEMPERATURE_EXCURSION_RAISED)
           .with("equipment_id", equipmentId)
           .with("equipment_name", equipmentName)
+          .with("site_name", siteName)
           .with("temperature", command.peakTemperature())
           .with("limit", breach == null ? null : breach.limit())
           .with("threshold", breach == null ? null : breach.threshold())
@@ -206,15 +235,18 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
       case DEVICE_OFFLINE -> MessageTemplate.of(MessageTemplate.ALERT_DEVICE_OFFLINE_RAISED)
           .with("equipment_id", equipmentId)
           .with("equipment_name", equipmentName)
+          .with("site_name", siteName)
           .with("silent_minutes", command.silentMinutes())
           .build();
       case DOOR_OPEN -> MessageTemplate.of(MessageTemplate.ALERT_DOOR_OPEN_RAISED)
           .with("equipment_id", equipmentId)
           .with("equipment_name", equipmentName)
+          .with("site_name", siteName)
           .build();
       default -> MessageTemplate.of(MessageTemplate.ALERT_SENSOR_FAILURE_RAISED)
           .with("equipment_id", equipmentId)
           .with("equipment_name", equipmentName)
+          .with("site_name", siteName)
           .build();
     };
   }
@@ -549,15 +581,12 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
   }
 
   /**
-   * Composes the English text of an alert notification, naming the unit when its name is known.
+   * Composes the English text of an alert notification around the label of its unit.
    *
    * <p>Formatted with {@link Locale#ROOT}, so a decimal point is never written as a comma whatever the
    * server locale.</p>
    */
-  private static String buildAlertMessage(NotifyAlertRaisedCommand command, String equipmentName, BreachedLimit breach) {
-    var unit = equipmentName == null
-        ? "Equipment %d".formatted(command.equipmentId().equipmentId())
-        : equipmentName;
+  private static String buildAlertMessage(NotifyAlertRaisedCommand command, String unit, BreachedLimit breach) {
     if (breach != null) {
       return String.format(Locale.ROOT, "%s reached %.1f °C, %s its %s of %.1f °C",
           unit, command.peakTemperature(), "MAX".equals(breach.limit()) ? "above" : "below",

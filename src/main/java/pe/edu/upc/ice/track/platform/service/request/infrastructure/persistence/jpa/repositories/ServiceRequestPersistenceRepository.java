@@ -125,6 +125,18 @@ public interface ServiceRequestPersistenceRepository
       @Param("ownerId") Long ownerId, @Param("status") ServiceStatus status);
 
   /**
+   * Lists the distinct technicians assigned to a request on a unit in one of the given statuses.
+   *
+   * @param equipmentId the unit
+   * @param statuses    the statuses that count
+   * @return the technician identifiers
+   */
+  @Query("select distinct r.technicianId from ServiceRequestPersistenceEntity r "
+      + "where r.equipmentId = :equipmentId and r.status in :statuses and r.technicianId is not null")
+  List<Long> findDistinctTechnicianIdsByEquipmentIdAndStatusIn(
+      @Param("equipmentId") Long equipmentId, @Param("statuses") Collection<ServiceStatus> statuses);
+
+  /**
    * Projects the distinct units of a site that have a request of a type, in a status, completed
    * within a window. The closed {@link EquipmentIdProjection} limits the selection to the unit
    * identifier, so no entity, history or intervention is loaded and {@code Distinct} applies to

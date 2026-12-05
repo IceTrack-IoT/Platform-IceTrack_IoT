@@ -179,6 +179,18 @@ class ServiceRequestContextFacadeTest {
     }
 
     @Test
+    @DisplayName("fetchTechnicianIdsActiveOnEquipment -> technicians with a PENDING, ACCEPTED or IN_PROGRESS request; invalid id -> empty (AAA)")
+    void activeOnEquipment() {
+      // Arrange
+      doReturn(List.of(new TechnicianProfileId(TECHNICIAN_ID))).when(requests)
+          .findTechnicianIdsByEquipmentIdAndStatusIn(new EquipmentId(EQUIPMENT_ID), ACTIVE);
+
+      // Act & Assert
+      assertThat(facade.fetchTechnicianIdsActiveOnEquipment(EQUIPMENT_ID)).containsExactly(TECHNICIAN_ID);
+      assertThat(facade.fetchTechnicianIdsActiveOnEquipment(0L)).isEmpty();
+    }
+
+    @Test
     @DisplayName("fetchTechnicianIdsThatCompletedForOwner -> plain ids of the technicians with a completed request (AAA)")
     void completedFor() {
       // Arrange

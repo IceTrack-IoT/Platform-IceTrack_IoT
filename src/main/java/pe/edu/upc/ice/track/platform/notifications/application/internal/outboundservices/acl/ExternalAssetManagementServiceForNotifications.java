@@ -45,6 +45,17 @@ public class ExternalAssetManagementServiceForNotifications {
   }
 
   /**
+   * @param equipmentId identifier of the equipment, may be {@code null}
+   * @return the name of the site the equipment is installed at, or empty when it is unknown
+   */
+  public Optional<String> fetchEquipmentSiteName(Long equipmentId) {
+    if (equipmentId == null) {
+      return Optional.empty();
+    }
+    return assetContextFacade.fetchEquipmentSummary(equipmentId).map(EquipmentSummary::siteName);
+  }
+
+  /**
    * @param equipmentId identifier of the equipment; required
    * @return the acceptable band of the equipment as {@code [min, max]} in Celsius, or empty when the
    *         equipment does not exist

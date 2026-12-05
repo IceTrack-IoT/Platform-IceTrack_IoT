@@ -204,6 +204,28 @@ public class ServiceRequestContextFacade {
   }
 
   /**
+   * Lists the technicians currently assigned to a unit: their request is {@code PENDING} (already
+   * assigned), {@code ACCEPTED} or {@code IN_PROGRESS}.
+   *
+   * <p>Notifications uses it to warn them of a critical alert on the unit they are working on.</p>
+   *
+   * @param equipmentId identifier of the unit
+   * @return the technician profile identifiers, in no particular order; empty for a missing or
+   *         non-positive identifier
+   */
+  @Transactional(readOnly = true)
+  public List<Long> fetchTechnicianIdsActiveOnEquipment(Long equipmentId) {
+    if (!isValidIdentifier(equipmentId)) {
+      return List.of();
+    }
+    return serviceRequestRepository
+        .findTechnicianIdsByEquipmentIdAndStatusIn(new EquipmentId(equipmentId), ACTIVE_ASSIGNMENT_STATUSES)
+        .stream()
+        .map(TechnicianProfileId::technicianProfileId)
+        .toList();
+  }
+
+  /**
    * Tells whether a technician currently holds an active assignment on some unit of a site.
    *
    * @param technicianProfileId identifier of the technician profile

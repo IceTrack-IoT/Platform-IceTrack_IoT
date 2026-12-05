@@ -11,8 +11,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import pe.edu.upc.ice.track.platform.notifications.application.internal.messages.NotificationMessageComposer;
 import pe.edu.upc.ice.track.platform.notifications.application.internal.outboundservices.acl.ExternalAssetManagementServiceForNotifications;
 import pe.edu.upc.ice.track.platform.notifications.application.internal.outboundservices.acl.ExternalProfilesServiceForNotifications;
+import pe.edu.upc.ice.track.platform.notifications.application.internal.outboundservices.acl.ExternalServiceRequestServiceForNotifications;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.aggregates.Notification;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.events.NotificationCreatedEvent;
+import pe.edu.upc.ice.track.platform.notifications.domain.model.commands.NotifyAlertRaisedCommand;
 import pe.edu.upc.ice.track.platform.notifications.domain.model.valueobjects.*;
 import pe.edu.upc.ice.track.platform.notifications.domain.repositories.NotificationRepository;
 import pe.edu.upc.ice.track.platform.notifications.interfaces.events.NotificationCreatedIntegrationEvent;
@@ -44,6 +46,8 @@ class NotificationCommandServiceImplTest {
   private ExternalAssetManagementServiceForNotifications externalAssetManagementService;
   @Mock
   private ExternalProfilesServiceForNotifications externalProfilesService;
+  @Mock
+  private ExternalServiceRequestServiceForNotifications externalServiceRequestService;
   @Mock
   private NotificationMessageComposer messageComposer;
 
@@ -174,6 +178,52 @@ class NotificationCommandServiceImplTest {
         .containsEntry("limit", "MAX")
         .containsEntry("threshold", 8.0);
     verifyNoInteractions(messageComposer);
+  }
+
+  @Test
+  @DisplayName("handle(critical alert) -> the owner and every technician working on the unit get it, naming the site (AAA)")
+  void criticalAlertAlsoNotifiesActiveTechnicians() {
+    // Arrange
+    givenRepositoryPersists();
+    givenOwnerAndName(RECIPIENT_ID);
+    when(externalAssetManagementService.fetchEquipmentSiteName(EQUIPMENT_ID)).thenReturn(Optional.of("Main Store"));
+    when(externalAssetManagementService.fetchThresholdRange(EQUIPMENT_ID)).thenReturn(Optional.of(new double[] {2.0, 8.0}));
+    when(externalServiceRequestService.fetchTechniciansWorkingOn(EQUIPMENT_ID))
+        .thenReturn(List.of(TECHNICIAN_ID, PREVIOUS_TECHNICIAN_ID, TECHNICIAN_ID));
+
+    // Act
+    var result = service.handle(excursionAlertCommand(9.4));
+
+    // Assert
+    assertThat(result).get().extracting(Notification::getRecipientUserId).isEqualTo(RECIPIENT_ID);
+    var saved = savedNotifications();
+    assertThat(saved).extracting(Notification::getRecipientUserId)
+        .containsExactly(RECIPIENT_ID, TECHNICIAN_ID, PREVIOUS_TECHNICIAN_ID);
+    assertThat(saved).allSatisfy(notification -> {
+      assertThat(notification.getMessage())
+          .isEqualTo("Cold Room #01 (Main Store) reached 9.4 °C, above its maximum of 8.0 °C");
+      assertThat(notification.getSeverity()).isEqualTo(NotificationSeverity.CRITICAL);
+      assertThat(notification.getSourceAlertId()).isEqualTo(new AlertId(ALERT_ID));
+      assertThat(notification.getEquipmentId()).isEqualTo(new EquipmentId(EQUIPMENT_ID));
+      assertThat(notification.getServiceRequestId()).isNull();
+      assertThat(notification.getTemplate().params()).containsEntry("site_name", "Main Store");
+    });
+  }
+
+  @Test
+  @DisplayName("handle(alert that is not critical) -> only the owner is notified (AAA)")
+  void nonCriticalAlertOnlyNotifiesOwner() {
+    // Arrange
+    givenRepositoryPersists();
+    givenOwnerAndName(RECIPIENT_ID);
+
+    // Act
+    service.handle(new NotifyAlertRaisedCommand(new AlertId(ALERT_ID), new EquipmentId(EQUIPMENT_ID),
+        NotificationType.DOOR_OPEN, NotificationSeverity.WARNING, null));
+
+    // Assert
+    assertThat(onlySavedNotification().getRecipientUserId()).isEqualTo(RECIPIENT_ID);
+    verifyNoInteractions(externalServiceRequestService);
   }
 
   @Test

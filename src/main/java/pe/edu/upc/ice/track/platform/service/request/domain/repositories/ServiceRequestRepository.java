@@ -176,6 +176,16 @@ public interface ServiceRequestRepository {
   List<TechnicianProfileId> findTechnicianIdsByOwnerIdAndStatus(OwnerId ownerId, ServiceStatus status);
 
   /**
+   * Find the technicians assigned to a request on a unit in one of the given statuses.
+   *
+   * @param equipmentId the unit the requests are about
+   * @param statuses    the statuses that count; required and not empty
+   * @return the distinct technician identifiers, in no particular order
+   */
+  List<TechnicianProfileId> findTechnicianIdsByEquipmentIdAndStatusIn(
+      EquipmentId equipmentId, Set<ServiceStatus> statuses);
+
+  /**
    * Check whether an intervention client identifier is already used by some request.
    *
    * <p>Backs the uniqueness rule on {@code client_generated_id}: the check runs before the insert so
